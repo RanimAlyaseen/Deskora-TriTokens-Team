@@ -1,4 +1,4 @@
-Team: undecided
+Team: TriTokens
 
 # Deskora team repo
 
@@ -6,9 +6,9 @@ This is our Week 2 team repository. Each person will write her own section on he
 
 ## Ranim Alyasein
 
-Role: _Ranim will write this on her branch._
+Role: Frontend and customer flow
 
-Feature I want to own: _Ranim will write this on her branch._
+Feature I want to own: Ticket confirmation page, so customers can see their ticket number after asking for help.
 
 ## Layan
 
