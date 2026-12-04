@@ -10,13 +10,13 @@ Role: Frontend and customer flow
 
 Feature I want to own: Ticket confirmation page, so customers can see their ticket number after asking for help.
 
-## Teammate 2
+## Layan
 
 Role: _To be written by this teammate on her branch._
 
 Feature I want to own: _To be written by this teammate on her branch._
 
-## Teammate 3
+## Mariana
 
 Role: _To be written by this teammate on her branch._
 
