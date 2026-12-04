@@ -1,1 +1,1 @@
-# Deskora---TriTokens-Team-
+# Deskora-TriTokens-Team
