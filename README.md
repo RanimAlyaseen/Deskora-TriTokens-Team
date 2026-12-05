@@ -1,4 +1,4 @@
-Team: Deskorias Squad
+Team:TriTokens
 
 # Deskora team repo
 
@@ -20,5 +20,6 @@ Feature I want to own: Customer conversations, so customers and support agents c
 ## Marianna Ebdah
 
 Role: Team Leader & API Lead
+
 Feature I want to own: Ticket status queue and priority filtering
 
