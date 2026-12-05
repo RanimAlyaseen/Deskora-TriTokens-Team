@@ -1,4 +1,4 @@
-Team: Deskorias Squad
+Team: Glam Tokens
 
 # Deskora team repo
 
