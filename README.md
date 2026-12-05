@@ -1,4 +1,4 @@
-Team: TriTokens
+Team: Deskorias Squad
 
 # Deskora team repo
 
