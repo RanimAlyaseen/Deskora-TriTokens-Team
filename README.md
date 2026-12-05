@@ -1,4 +1,4 @@
-Team: TriTokens main
+Team: TriTokens
 
 # Deskora team repo
 
