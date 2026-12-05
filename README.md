@@ -1,4 +1,4 @@
-Team:TriTokens
+Team: TriTokens main
 
 # Deskora team repo
 
@@ -11,11 +11,11 @@ Role: Frontend and customer flow
 Feature I want to own: Ticket confirmation page, so customers can see their ticket number after asking for help.
 
 
-## Layan
+## Layan Eideh
 
-Role: Customer experience owner
+Role: Customer communication owner
 
-Feature I want to own: Customer conversations, so customers and support agents can talk inside each ticket, get updates, and rate the help they got at the end.
+Feature I want to own: Reply to a customer request, so support agents can answer customers quickly and each ticket is marked as answered.
 
 ## Marianna Ebdah
 
