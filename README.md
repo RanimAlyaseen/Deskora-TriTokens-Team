@@ -1,4 +1,4 @@
-Team: TriTokens
+Team: Deskorias Squad
 
 # Deskora team repo
 
@@ -17,8 +17,8 @@ Role: Customer experience owner
 
 Feature I want to own: Customer conversations, so customers and support agents can talk inside each ticket, get updates, and rate the help they got at the end.
 
-## Mariana
+## Marianna Ebdah
 
-Role: _To be written by this teammate on her branch._
+Role: Team Leader & API Lead
+Feature I want to own: Ticket status queue and priority filtering
 
-Feature I want to own: _To be written by this teammate on her branch._
