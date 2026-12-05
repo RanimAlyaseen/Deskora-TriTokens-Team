@@ -1,4 +1,4 @@
-Team: Glam Tokens
+Team: TriTokens main
 
 # Deskora team repo
 
@@ -20,5 +20,6 @@ Feature I want to own: Reply to a customer request, so support agents can answer
 ## Marianna Ebdah
 
 Role: Team Leader & API Lead
+
 Feature I want to own: Ticket status queue and priority filtering
 
