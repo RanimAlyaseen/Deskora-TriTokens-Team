@@ -11,7 +11,7 @@ Role: Frontend and customer flow
 Feature I want to own: Ticket confirmation page, so customers can see their ticket number after asking for help.
 
 
-## Layan
+## Layan Eideh
 
 Role: Customer communication owner
 
