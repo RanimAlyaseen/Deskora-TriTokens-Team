@@ -178,6 +178,8 @@ input[type='radio'] { width: auto; display: inline; }
 .original { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 .prose { white-space: pre-wrap; word-wrap: break-word; overflow-wrap: anywhere; color: var(--ink-2); }
 .reply-form { margin-top: 1rem; }
+.resolved-banner { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-top: 1rem; padding: 0.85rem 1rem; background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; }
+.resolved-banner p { margin: 0.15rem 0 0; }
 .link-list { list-style: none; margin: 0; padding: 0; }
 .link-list li { border-bottom: 1px solid #f1f5f9; }
 .link-list li:last-child { border-bottom: 0; }
