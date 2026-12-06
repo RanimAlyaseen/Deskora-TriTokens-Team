@@ -95,10 +95,11 @@ export async function portalHome({ app, params }) {
 }
 
 function messageItem(m, customerName) {
-  const who = m.authorType === 'customer' ? customerName || tr('You') : m.authorName;
+  const automatic = m.authorType === 'system';
+  const who = automatic ? tr('Automatic reply') : m.authorType === 'customer' ? customerName || tr('You') : m.authorName;
   return html`<li class="msg msg-${m.authorType === 'customer' ? 'mine' : 'theirs'}">
     <div class="msg-meta"><b>${who}</b><time title="${fmtDate(m.createdAt)}">${timeAgo(m.createdAt)}</time></div>
-    ${text(m.body)}
+    ${text(automatic ? tr(m.body) : m.body)}
   </li>`;
 }
 

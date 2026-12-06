@@ -1,5 +1,7 @@
 // English is the source language. Only UI labels are looked up in this catalog.
 const messages = new Map([
+  ["Automatic reply", ["ردّ تلقائي", "Otomatik yanıt"]],
+  ["We received your request and will get back to you soon.", ["استلمنا طلبك وسنردّ عليك قريبًا.", "Talebinizi aldık. Size yakında yanıt vereceğiz."]],
   ["Saved replies", ["الردود الجاهزة", "Hazır yanıtlar"]],
   ["New saved reply", ["ردّ جاهز جديد", "Yeni hazır yanıt"]],
   ["Save for team", ["حفظ للفريق", "Ekip için kaydet"]],

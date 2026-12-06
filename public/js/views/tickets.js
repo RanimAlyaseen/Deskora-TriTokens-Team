@@ -4,7 +4,6 @@ import {
   statusBadge, priorityBadge, timeAgo, fmtDate, fmtMinutes, cap, initials, text,
 } from '../lib.js';
 import { appShell } from './shell.js';
-import { openSavedReplies } from './saved-replies.js';
 
 const STATUSES = ['open', 'pending', 'resolved', 'closed'];
 const PRIORITIES = ['urgent', 'high', 'normal', 'low'];
@@ -201,16 +200,17 @@ function newTicketDialog() {
 
 // ---- Ticket detail ----------------------------------------------------------
 function threadItem(m, t) {
-  if (m.authorType === 'system') {
+  const automatic = m.authorType === 'system';
+  if (automatic && m.internal) {
     return html`<li class="event"><span>${activityText(m.body)}</span><time title="${fmtDate(m.createdAt)}">${timeAgo(m.createdAt)}</time></li>`;
   }
   const isCustomer = m.authorType === 'customer';
-  const name = isCustomer ? t.name || t.email : m.authorName;
+  const name = automatic ? tr('Automatic reply') : isCustomer ? t.name || t.email : m.authorName;
   return html`<li class="msg ${isCustomer ? 'msg-theirs' : 'msg-mine'} ${m.internal ? 'msg-internal' : ''}">
     <div class="msg-meta"><span class="avatar sm">${initials(name)}</span><b>${name}</b>
       ${m.internal ? html`<span class="tag tag-note">${tr("Internal note")}</span>` : ''}
       <time title="${fmtDate(m.createdAt)}">${timeAgo(m.createdAt)}</time></div>
-    ${text(m.body)}
+    ${text(automatic ? tr(m.body) : m.body)}
   </li>`;
 }
 
@@ -249,7 +249,6 @@ export async function ticketPage({ app, params }) {
             <div class="composer-tabs">
               <button type="button" data-mode="reply" class="${mode === 'reply' ? 'active' : ''}">${tr("Reply to customer")}</button>
               <button type="button" data-mode="note" class="${mode === 'note' ? 'active' : ''}">${tr("Internal note")}</button>
-              ${mode === 'reply' ? html`<button type="button" id="saved-replies">${tr("Saved replies")}</button>` : ''}
             </div>
             <textarea name="body" rows="5" required maxlength="10000"
               placeholder="${mode === 'note' ? tr("Only your team can see internal notes…") : tr("Write your reply to {0}…", t.name || t.email)}"></textarea>
@@ -299,7 +298,6 @@ export async function ticketPage({ app, params }) {
       </div>`);
     if (draft) $('#composer textarea').value = draft;
 
-    $('#saved-replies', content)?.addEventListener('click', () => openSavedReplies($('#composer textarea', content)));
     $$('.composer-tabs [data-mode]', content).forEach((b) => b.addEventListener('click', () => { mode = b.dataset.mode; draw(); $('#composer textarea').focus(); }));
     bindForm($('#composer'), async (d) => {
       if (!d.body.trim()) throw new Error('Write a message first');
@@ -326,7 +324,7 @@ export async function ticketPage({ app, params }) {
   draw();
 
   const timer = setInterval(async () => {
-    if (document.hidden || document.querySelector('#reply-library[open]') || $('#composer textarea')?.value) return;
+    if (document.hidden || $('#composer textarea')?.value) return;
     try {
       const fresh = await api('GET', `/api/tickets/${data.ticket.number}`);
       if (fresh.messages.length !== data.messages.length || fresh.ticket.updatedAt !== data.ticket.updatedAt) { data = fresh; draw(); }

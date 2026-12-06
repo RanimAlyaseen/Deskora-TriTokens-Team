@@ -91,7 +91,7 @@ export function createTicket(db, org, input) {
   const categories = JSON.parse(org.categories || '[]');
   const category = input.category && categories.includes(input.category) ? input.category : null;
 
-  const ticket = tx(db, () => {
+  return tx(db, () => {
     const { ticket_seq: number } = db
       .prepare('UPDATE organizations SET ticket_seq = ticket_seq + 1 WHERE id = ? RETURNING ticket_seq')
       .get(org.id);
@@ -104,20 +104,18 @@ export function createTicket(db, org, input) {
       )
       .run(org.id, number, token, input.email, input.name || null, input.subject, input.description, category,
         input.priority || 'normal', input.source || 'portal', ts, ts);
+    const acknowledgment = 'We received your request and will get back to you soon.';
+    db.prepare("INSERT INTO messages (ticket_id, author_type, body, internal, created_at) VALUES (?, 'system', ?, 0, ?)")
+      .run(lastInsertRowid, acknowledgment, ts);
+    sendEmail(db, {
+      orgId: org.id,
+      to: input.email,
+      subject: `[${org.name}] We received your request #${number}: ${input.subject}`,
+      body: `Hi ${input.name || 'there'},\n\n${acknowledgment}\n\nYour ticket number is #${number}.\n` +
+        `View or reply to your ticket: ${portalTicketUrl(org.slug, token)}\n`,
+    });
     return db.prepare('SELECT * FROM tickets WHERE id = ?').get(lastInsertRowid);
   });
-
-  sendEmail(db, {
-    orgId: org.id,
-    to: ticket.email,
-    subject: `[${org.name}] We received your request #${ticket.number}: ${ticket.subject}`,
-    body:
-      `Hi ${ticket.name || 'there'},\n\n` +
-      `Thanks for contacting ${org.name}. Your ticket number is #${ticket.number}.\n` +
-      `Our team will get back to you as soon as possible.\n\n` +
-      `View or reply to your ticket: ${portalTicketUrl(org.slug, ticket.public_token)}\n`,
-  });
-  return ticket;
 }
 
 const TICKET_SELECT = `
