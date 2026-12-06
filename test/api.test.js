@@ -72,9 +72,17 @@ test('customer submits a ticket with email, subject and description', async () =
   const view = await customer('GET', `/api/portal/${slug}/tickets/${ticketToken}`);
   assert.equal(view.body.ticket.subject, 'Cannot reset password');
   assert.equal(view.body.ticket.email, 'jane@customer.io');
+  assert.equal(view.body.ticket.status, 'open');
+  assert.equal(view.body.ticket.firstResponseAt, null);
+  assert.equal(view.body.messages.length, 1);
+  const [ack] = view.body.messages;
+  assert.equal(ack.authorType, 'system');
+  assert.equal(ack.body, 'We received your request and will get back to you soon.');
+  assert.equal(db.prepare('SELECT COUNT(*) AS count FROM outbox WHERE to_email = ?').get('jane@customer.io').count, 1);
 
   const email = db.prepare('SELECT * FROM outbox WHERE to_email = ?').get('jane@customer.io');
   assert.match(email.subject, /#1001/);
+  assert.ok(email.body.includes(ack.body));
 });
 
 test('honeypot field rejects bots', async () => {
@@ -102,8 +110,8 @@ test('agent sees the ticket, filters, replies, and customer sees public reply on
   assert.ok(reply.body.ticket.firstResponseAt);
 
   const view = await customer('GET', `/api/portal/${slug}/tickets/${ticketToken}`);
-  assert.equal(view.body.messages.length, 1);
-  assert.equal(view.body.messages[0].body, 'We fixed the link, please try again!');
+  assert.equal(view.body.messages.length, 2);
+  assert.equal(view.body.messages[1].body, 'We fixed the link, please try again!');
   assert.ok(!JSON.stringify(view.body).includes('legacy SSO'));
 });
 
