@@ -1,3 +1,4 @@
+import { errorText, locale, tr } from './i18n.js';
 // Core UI helpers: safe HTML templating, API client, router, toasts, formatting.
 
 class Raw {
@@ -36,7 +37,7 @@ export function mount(el, view) {
 // ---- API ------------------------------------------------------------------
 export class ApiError extends Error {
   constructor(status, message, details) {
-    super(message);
+    super(errorText(message));
     this.status = status;
     this.details = details;
   }
@@ -111,7 +112,7 @@ export async function render() {
     } catch (err) {
       console.error(err);
       mount(document.getElementById('app'), html`<div class="center-page"><div class="card narrow">
-        <h2>Something went wrong</h2><p class="muted">${err.message}</p><a href="/" class="btn">Go home</a></div></div>`);
+        <h2>${tr("Something went wrong")}</h2><p class="muted">${err.message}</p><a href="/" class="btn">${tr("Go home")}</a></div></div>`);
     }
     window.scrollTo(0, 0);
     return;
@@ -136,7 +137,7 @@ export function toast(message, type = 'success') {
   const box = document.getElementById('toasts');
   const el = document.createElement('div');
   el.className = `toast toast-${type}`;
-  el.textContent = message;
+  el.textContent = tr(message);
   box.appendChild(el);
   setTimeout(() => el.classList.add('hide'), 3200);
   setTimeout(() => el.remove(), 3700);
@@ -158,7 +159,7 @@ export function bindForm(form, handler) {
     $$('.invalid', form).forEach((n) => n.classList.remove('invalid'));
     const errBox = form.querySelector('.form-error');
     if (errBox) errBox.hidden = true;
-    if (btn) { btn.disabled = true; btn.dataset.label = btn.textContent; btn.textContent = 'Please wait…'; }
+    if (btn) { btn.disabled = true; btn.dataset.label = btn.textContent; btn.textContent = tr('Please wait…'); }
     try {
       await handler(formData(form), form);
     } catch (err) {
@@ -169,12 +170,12 @@ export function bindForm(form, handler) {
             input.classList.add('invalid');
             const p = document.createElement('p');
             p.className = 'field-error';
-            p.textContent = msg;
+            p.textContent = errorText(msg);
             input.insertAdjacentElement('afterend', p);
           }
         }
       }
-      if (errBox) { errBox.textContent = err.message; errBox.hidden = false; }
+      if (errBox) { errBox.textContent = errorText(err.message); errBox.hidden = false; }
       else toast(err.message, 'error');
     } finally {
       if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = btn.dataset.label; }
@@ -186,28 +187,29 @@ export function bindForm(form, handler) {
 export function timeAgo(iso) {
   if (!iso) return '';
   const s = Math.round((Date.now() - Date.parse(iso)) / 1000);
-  if (s < 45) return 'just now';
+  if (s < 45) return tr('just now');
   const m = Math.round(s / 60);
-  if (m < 60) return `${m}m ago`;
+  if (m < 60) return new Intl.RelativeTimeFormat(locale).format(-m, 'minute');
   const h = Math.round(m / 60);
-  if (h < 24) return `${h}h ago`;
+  if (h < 24) return new Intl.RelativeTimeFormat(locale).format(-h, 'hour');
   const d = Math.round(h / 24);
-  if (d < 30) return `${d}d ago`;
-  return new Date(iso).toLocaleDateString();
+  if (d < 30) return new Intl.RelativeTimeFormat(locale).format(-d, 'day');
+  return new Date(iso).toLocaleDateString(locale);
 }
 
 export const fmtDate = (iso) =>
-  iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+  iso ? new Date(iso).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }) : '—';
 
 export function fmtMinutes(min) {
   if (min === null || min === undefined) return '—';
-  if (min < 60) return `${min}m`;
+  const unit = (n, unit) => new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'short' }).format(n);
+  if (min < 60) return unit(min, 'minute');
   const h = Math.floor(min / 60);
-  if (h < 24) return `${h}h ${min % 60}m`;
-  return `${Math.floor(h / 24)}d ${h % 24}h`;
+  if (h < 24) return [unit(h, 'hour'), unit(min % 60, 'minute')].join(' ');
+  return [unit(Math.floor(h / 24), 'day'), unit(h % 24, 'hour')].join(' ');
 }
 
-export const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '');
+export const cap = (s) => (s ? tr(s[0].toUpperCase() + s.slice(1)) : '');
 
 export const statusBadge = (s) => html`<span class="badge status-${s}">${cap(s)}</span>`;
 export const priorityBadge = (p) => html`<span class="badge prio-${p}"><i></i>${cap(p)}</span>`;
@@ -226,5 +228,5 @@ export function applyBrand(el, color) {
 }
 
 export function setTitle(t) {
-  document.title = t ? `${t} · Deskora` : 'Deskora — Customer support help desk';
+  document.title = t ? `${tr(t)} · Deskora` : tr('Deskora — Customer support help desk');
 }
