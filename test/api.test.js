@@ -178,6 +178,37 @@ test('saved replies can be created by agents and shared only within their worksp
   assert.deepEqual((await other('GET', path)).body.templates, []);
 });
 
+test('follow-ups are private, reschedulable and independent of ticket status', async () => {
+  const agent = client();
+  await agent('POST', '/api/auth/login', { email: 'agent@globex.test', password: 'agentpass1' });
+  const other = client();
+  await other('POST', '/api/auth/login', { email: 'bill@initech.test', password: 'supersecret' });
+  const detail = `/api/tickets/${ticketNumber}`;
+  const path = detail + '/follow-up';
+  const list = '/api/follow-ups/due';
+  const future = new Date(Date.now() + 86400000).toISOString();
+  const past = new Date(Date.now() - 60000).toISOString();
+  const before = (await owner('GET', detail)).body;
+  assert.equal((await customer('GET', list)).status, 401);
+  assert.equal((await other('POST', path, { dueAt: past })).status, 404);
+  assert.equal((await agent('POST', path, { dueAt: 'invalid' })).status, 400);
+  assert.equal((await agent('POST', path, { dueAt: future })).body.dueAt, future);
+  assert.deepEqual((await agent('GET', list)).body.reminders, []);
+  assert.equal((await agent('POST', path, { dueAt: past })).body.dueAt, past);
+  assert.equal((await agent('GET', list)).body.reminders[0].number, ticketNumber);
+  assert.equal((await owner('GET', detail)).body.followUpAt, null);
+  assert.deepEqual((await owner('GET', list)).body.reminders, []);
+  await owner('DELETE', path);
+  assert.equal((await agent('GET', detail)).body.followUpAt, past);
+  const portal = await customer('GET', `/api/portal/${slug}/tickets/${ticketToken}`);
+  assert.equal(portal.body.followUpAt, undefined);
+  await agent('DELETE', path);
+  assert.deepEqual((await agent('GET', list)).body.reminders, []);
+  const after = (await agent('GET', detail)).body;
+  assert.equal(after.ticket.status, before.ticket.status);
+  assert.deepEqual(after.messages, before.messages);
+});
+
 test('API keys require a paid plan and authenticate the REST API', async () => {
   assert.equal((await owner('POST', '/api/api-keys', { name: 'Zapier' })).status, 402);
   assert.equal((await owner('POST', '/api/billing/plan', { plan: 'pro' })).body.currentPlan, 'pro');

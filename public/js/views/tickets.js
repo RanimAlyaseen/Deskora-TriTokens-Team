@@ -4,6 +4,7 @@ import {
   statusBadge, priorityBadge, timeAgo, fmtDate, fmtMinutes, cap, initials, text,
 } from '../lib.js';
 import { appShell } from './shell.js';
+import { showDueFollowUps, showReminderForm } from './follow-ups.js';
 
 const STATUSES = ['open', 'pending', 'resolved', 'closed'];
 const PRIORITIES = ['urgent', 'high', 'normal', 'low'];
@@ -37,6 +38,7 @@ export async function overviewPage({ app, query }) {
           <a class="btn btn-ghost" href="/portal/${session.org.slug}" target="_blank" rel="noopener">${tr("Open portal")}</a></div>
         <p class="muted small">${tr("Next:")} <a href="/app/settings">${tr("brand your portal")}</a> · <a href="/app/team">${tr("invite teammates")}</a></p>
       </div>` : ''}
+    <section class="card" id="due-follow-ups"><h3>${tr('Follow-ups due')}</h3><div></div></section>
     <div class="stat-grid">
       <a class="stat" href="/app/tickets?status=open"><span>${tr("Open")}</span><b>${stats.byStatus.open}</b></a>
       <a class="stat" href="/app/tickets?status=pending"><span>${tr("Pending customer")}</span><b>${stats.byStatus.pending}</b></a>
@@ -73,6 +75,7 @@ export async function overviewPage({ app, query }) {
     toast('Portal link copied');
   });
   bindRowLinks(content);
+  showDueFollowUps($('#due-follow-ups > div', content));
 }
 
 function ticketTable(tickets, { compact = false } = {}) {
@@ -265,6 +268,7 @@ export async function ticketPage({ app, params }) {
           </form>
         </section>
         <aside class="stack">
+          <section class="card" id="my-reminder"></section>
           <div class="card">
             <h3>${tr("Properties")}</h3>
             <form id="props" class="stack">
@@ -297,6 +301,7 @@ export async function ticketPage({ app, params }) {
         </aside>
       </div>`);
     if (draft) $('#composer textarea').value = draft;
+    showReminderForm($('#my-reminder', content), t.number, data.followUpAt, value => { data.followUpAt = value; });
 
     $$('.composer-tabs [data-mode]', content).forEach((b) => b.addEventListener('click', () => { mode = b.dataset.mode; draw(); $('#composer textarea').focus(); }));
     bindForm($('#composer'), async (d) => {
@@ -324,7 +329,7 @@ export async function ticketPage({ app, params }) {
   draw();
 
   const timer = setInterval(async () => {
-    if (document.hidden || $('#composer textarea')?.value) return;
+    if (document.hidden || $('#composer textarea')?.value || $('#my-reminder')?.contains(document.activeElement)) return;
     try {
       const fresh = await api('GET', `/api/tickets/${data.ticket.number}`);
       if (fresh.messages.length !== data.messages.length || fresh.ticket.updatedAt !== data.ticket.updatedAt) { data = fresh; draw(); }
