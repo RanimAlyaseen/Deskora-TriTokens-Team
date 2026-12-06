@@ -44,6 +44,14 @@ CREATE TABLE IF NOT EXISTS invites (
   created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 
+CREATE TABLE IF NOT EXISTS reply_templates (
+  id INTEGER PRIMARY KEY,
+  org_id INTEGER NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  body TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_reply_templates_org_name ON reply_templates(org_id, name COLLATE NOCASE);
+
 CREATE TABLE IF NOT EXISTS tickets (
   id            INTEGER PRIMARY KEY,
   org_id        INTEGER NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,

@@ -153,6 +153,23 @@ test('team invites respect plan limits and roles', async () => {
   assert.equal((await agent('POST', '/api/billing/plan', { plan: 'business' })).status, 403);
 });
 
+test('saved replies can be created by agents and shared only within their workspace', async () => {
+  const path = '/api/reply-templates';
+  const agent = client();
+  await agent('POST', '/api/auth/login', { email: 'agent@globex.test', password: 'agentpass1' });
+  const input = { name: 'Invoice', body: 'افتح قسم الفواتير.\nFatura seçin.' };
+  assert.equal((await customer('POST', path, input)).status, 401);
+  assert.equal((await customer('GET', path)).status, 401);
+  assert.equal((await agent('POST', path, { ...input, body: ' ' })).status, 400);
+  const saved = await agent('POST', path, input);
+  assert.equal(saved.status, 201);
+  assert.equal(saved.body.template.body, input.body);
+  assert.deepEqual((await owner('GET', path)).body.templates, [saved.body.template]);
+  const other = client();
+  await other('POST', '/api/auth/login', { email: 'bill@initech.test', password: 'supersecret' });
+  assert.deepEqual((await other('GET', path)).body.templates, []);
+});
+
 test('API keys require a paid plan and authenticate the REST API', async () => {
   assert.equal((await owner('POST', '/api/api-keys', { name: 'Zapier' })).status, 402);
   assert.equal((await owner('POST', '/api/billing/plan', { plan: 'pro' })).body.currentPlan, 'pro');

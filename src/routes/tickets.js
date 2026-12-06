@@ -25,6 +25,21 @@ function ticketDetail(ctx, number) {
 
 /** Authenticated agent workspace: queue, ticket detail, replies, stats. */
 export function registerTicketRoutes(router) {
+  router.get('/api/reply-templates', requireUser, ({ db, user }) => ({
+    templates: db.prepare('SELECT id, name, body FROM reply_templates WHERE org_id = ? ORDER BY name COLLATE NOCASE, id')
+      .all(user.orgId),
+  }));
+
+  router.post('/api/reply-templates', requireUser, ({ db, user, body }) => {
+    const { name, body: message } = validate(body, {
+      name: { type: 'string', required: true, max: 80, label: 'Name' },
+      body: { type: 'string', required: true, max: 10000, label: 'Message' },
+    });
+    const template = db.prepare('INSERT INTO reply_templates (org_id, name, body) VALUES (?, ?, ?) RETURNING id, name, body')
+      .get(user.orgId, name, message);
+    return [201, { template }];
+  });
+
   router.get('/api/tickets', requireUser, (ctx) => {
     const q = Object.fromEntries(ctx.query);
     return queryTickets(ctx.db, ctx.user.orgId, { ...q, q: q.q?.trim()?.slice(0, 100), userId: ctx.user.id });

@@ -4,6 +4,7 @@ import {
   statusBadge, priorityBadge, timeAgo, fmtDate, fmtMinutes, cap, initials, text,
 } from '../lib.js';
 import { appShell } from './shell.js';
+import { openSavedReplies } from './saved-replies.js';
 
 const STATUSES = ['open', 'pending', 'resolved', 'closed'];
 const PRIORITIES = ['urgent', 'high', 'normal', 'low'];
@@ -248,6 +249,7 @@ export async function ticketPage({ app, params }) {
             <div class="composer-tabs">
               <button type="button" data-mode="reply" class="${mode === 'reply' ? 'active' : ''}">${tr("Reply to customer")}</button>
               <button type="button" data-mode="note" class="${mode === 'note' ? 'active' : ''}">${tr("Internal note")}</button>
+              ${mode === 'reply' ? html`<button type="button" id="saved-replies">${tr("Saved replies")}</button>` : ''}
             </div>
             <textarea name="body" rows="5" required maxlength="10000"
               placeholder="${mode === 'note' ? tr("Only your team can see internal notes…") : tr("Write your reply to {0}…", t.name || t.email)}"></textarea>
@@ -297,7 +299,8 @@ export async function ticketPage({ app, params }) {
       </div>`);
     if (draft) $('#composer textarea').value = draft;
 
-    $$('.composer-tabs button', content).forEach((b) => b.addEventListener('click', () => { mode = b.dataset.mode; draw(); $('#composer textarea').focus(); }));
+    $('#saved-replies', content)?.addEventListener('click', () => openSavedReplies($('#composer textarea', content)));
+    $$('.composer-tabs [data-mode]', content).forEach((b) => b.addEventListener('click', () => { mode = b.dataset.mode; draw(); $('#composer textarea').focus(); }));
     bindForm($('#composer'), async (d) => {
       if (!d.body.trim()) throw new Error('Write a message first');
       data = await api('POST', `/api/tickets/${t.number}/messages`, { body: d.body, internal: mode === 'note', status: d.status || undefined });
@@ -323,7 +326,7 @@ export async function ticketPage({ app, params }) {
   draw();
 
   const timer = setInterval(async () => {
-    if (document.hidden || $('#composer textarea')?.value) return;
+    if (document.hidden || document.querySelector('#reply-library[open]') || $('#composer textarea')?.value) return;
     try {
       const fresh = await api('GET', `/api/tickets/${data.ticket.number}`);
       if (fresh.messages.length !== data.messages.length || fresh.ticket.updatedAt !== data.ticket.updatedAt) { data = fresh; draw(); }
