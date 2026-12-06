@@ -5,6 +5,27 @@ import {
   addMessage, createTicket, getOrgBySlug, getTicketByToken, listMessages, orgDto, ticketDto,
 } from '../tickets.js';
 
+function reopenToOpen(db, ticket, systemNote) {
+  const ts = new Date().toISOString();
+  db.prepare("UPDATE tickets SET status = 'open', resolved_at = NULL, updated_at = ? WHERE id = ?").run(ts, ticket.id);
+  db.prepare('INSERT INTO messages (ticket_id, author_type, body, internal, created_at) VALUES (?, ?, ?, 1, ?)')
+    .run(ticket.id, 'system', systemNote, ts);
+}
+
+function notifyAssignee(db, org, ticket, { subject, body }) {
+  if (!ticket.assignee_id) return;
+  const agent = db.prepare('SELECT email FROM users WHERE id = ?').get(ticket.assignee_id);
+  if (agent) sendEmail(db, { orgId: org.id, to: agent.email, subject, body });
+}
+
+function portalTicketPayload(db, org, ticket) {
+  return {
+    org: orgDto(org),
+    ticket: { ...ticketDto(ticket, { includeCustomerMeta: false }), email: ticket.email, name: ticket.name },
+    messages: listMessages(db, ticket.id, { includeInternal: false }),
+  };
+}
+
 /** Public, unauthenticated customer portal. Customers access tickets via an unguessable token link. */
 export function registerPortalRoutes(router, { limiters }) {
   router.get('/api/portal/:slug', (ctx) => orgDto(getOrgBySlug(ctx.db, ctx.params.slug)));
@@ -28,11 +49,7 @@ export function registerPortalRoutes(router, { limiters }) {
   router.get('/api/portal/:slug/tickets/:token', (ctx) => {
     const org = getOrgBySlug(ctx.db, ctx.params.slug);
     const t = getTicketByToken(ctx.db, org.id, ctx.params.token);
-    return {
-      org: orgDto(org),
-      ticket: { ...ticketDto(t, { includeCustomerMeta: false }), email: t.email, name: t.name },
-      messages: listMessages(ctx.db, t.id, { includeInternal: false }),
-    };
+    return portalTicketPayload(ctx.db, org, t);
   });
 
   router.post('/api/portal/:slug/tickets/:token/messages', (ctx) => {
@@ -44,22 +61,39 @@ export function registerPortalRoutes(router, { limiters }) {
     addMessage(ctx.db, t, { authorType: 'customer', body });
     // A customer reply re-opens the conversation for the team.
     if (t.status !== 'open') {
-      ctx.db.prepare("UPDATE tickets SET status = 'open', resolved_at = NULL WHERE id = ?").run(t.id);
-      ctx.db.prepare('INSERT INTO messages (ticket_id, author_type, body, internal) VALUES (?, ?, ?, 1)')
-        .run(t.id, 'system', `Customer replied — status changed from ${t.status} to open`);
+      reopenToOpen(ctx.db, t, `Customer replied — status changed from ${t.status} to open`);
     }
-    if (t.assignee_id) {
-      const agent = ctx.db.prepare('SELECT email FROM users WHERE id = ?').get(t.assignee_id);
-      if (agent) {
-        sendEmail(ctx.db, {
-          orgId: org.id,
-          to: agent.email,
-          subject: `[#${t.number}] New customer reply: ${t.subject}`,
-          body: `${t.name || t.email} wrote:\n\n${body}\n`,
-        });
-      }
-    }
-    return [201, { messages: listMessages(ctx.db, t.id, { includeInternal: false }) }];
+    notifyAssignee(ctx.db, org, t, {
+      subject: `[#${t.number}] New customer reply: ${t.subject}`,
+      body: `${t.name || t.email} wrote:\n\n${body}\n`,
+    });
+    const updated = getTicketByToken(ctx.db, org.id, ctx.params.token);
+    return [201, portalTicketPayload(ctx.db, org, updated)];
+  });
+
+  router.post('/api/portal/:slug/tickets/:token/reopen', (ctx) => {
+    limiters.portal(ctx.ip);
+    const org = getOrgBySlug(ctx.db, ctx.params.slug);
+    const t = getTicketByToken(ctx.db, org.id, ctx.params.token);
+    if (t.status === 'closed') throw badRequest('This ticket is closed. Please open a new request.');
+    if (t.status !== 'resolved') throw badRequest('Only resolved tickets can be reopened.');
+    const { reason } = validate(ctx.body || {}, { reason: { type: 'string', max: 10000, label: 'Reason' } });
+    if (reason) addMessage(ctx.db, t, { authorType: 'customer', body: reason });
+    reopenToOpen(
+      ctx.db,
+      t,
+      reason
+        ? 'Customer reopened resolved ticket with a reply — status changed from resolved to open'
+        : 'Customer reopened resolved ticket — status changed from resolved to open',
+    );
+    notifyAssignee(ctx.db, org, t, {
+      subject: `[#${t.number}] Ticket reopened: ${t.subject}`,
+      body: reason
+        ? `${t.name || t.email} reopened this resolved ticket and wrote:\n\n${reason}\n`
+        : `${t.name || t.email} reopened this resolved ticket.\n`,
+    });
+    const updated = getTicketByToken(ctx.db, org.id, ctx.params.token);
+    return portalTicketPayload(ctx.db, org, updated);
   });
 
   router.post('/api/portal/:slug/tickets/:token/rating', (ctx) => {

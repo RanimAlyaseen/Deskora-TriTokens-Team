@@ -183,3 +183,45 @@ test('serves the SPA shell for app routes and blocks path traversal', async () =
   const trav = await fetch(`${base}/..%2f..%2fpackage.json`);
   assert.notEqual(trav.status, 200);
 });
+
+test('customer can reopen a resolved ticket, but not open or closed tickets', async () => {
+  // Currently resolved from earlier test; reopen via dedicated endpoint without reason.
+  const reopened = await customer('POST', `/api/portal/${slug}/tickets/${ticketToken}/reopen`, {});
+  assert.equal(reopened.status, 200);
+  assert.equal(reopened.body.ticket.status, 'open');
+  assert.equal(reopened.body.ticket.resolvedAt, null);
+
+  const t = await owner('GET', `/api/tickets/${ticketNumber}`);
+  assert.equal(t.body.ticket.status, 'open');
+  assert.ok(t.body.messages.some((m) => m.authorType === 'system' && m.body.includes('reopened resolved ticket')));
+
+  // Cannot reopen an already open ticket.
+  const alreadyOpen = await customer('POST', `/api/portal/${slug}/tickets/${ticketToken}/reopen`, {});
+  assert.equal(alreadyOpen.status, 400);
+
+  // Resolve again, then reopen with a reason.
+  await owner('PATCH', `/api/tickets/${ticketNumber}`, { status: 'resolved' });
+  const reopenedWithReason = await customer('POST', `/api/portal/${slug}/tickets/${ticketToken}/reopen`, {
+    reason: 'The issue came back after refreshing',
+  });
+  assert.equal(reopenedWithReason.status, 200);
+  assert.equal(reopenedWithReason.body.ticket.status, 'open');
+  assert.ok(reopenedWithReason.body.messages.some((m) => m.body === 'The issue came back after refreshing'));
+
+  // Resolve again, then reopen by sending a normal reply.
+  await owner('PATCH', `/api/tickets/${ticketNumber}`, { status: 'resolved' });
+  const replyReopen = await customer('POST', `/api/portal/${slug}/tickets/${ticketToken}/messages`, {
+    body: 'Following up on this resolved ticket',
+  });
+  assert.equal(replyReopen.status, 201);
+  assert.equal(replyReopen.body.ticket.status, 'open');
+  assert.equal(replyReopen.body.ticket.resolvedAt, null);
+
+  // Closed tickets cannot be reopened.
+  const extra = await customer('POST', `/api/portal/${slug}/tickets`, {
+    email: 'sam@customer.io', subject: 'Closed check', description: 'Testing closed reopen rejection.',
+  });
+  await owner('PATCH', `/api/tickets/${extra.body.ticket.number}`, { status: 'closed' });
+  const closedReopen = await customer('POST', `/api/portal/${slug}/tickets/${extra.body.ticket.token}/reopen`, {});
+  assert.equal(closedReopen.status, 400);
+});

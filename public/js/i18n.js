@@ -1,5 +1,16 @@
 // English is the source language. Only UI labels are looked up in this catalog.
 const messages = new Map([
+  ["This request is marked as resolved.",["تم تحديد حالة هذا الطلب على أنه محلول.","Bu talep çözüldü olarak işaretlendi."]],
+  ["Still need help? Reopen this ticket or send a reply below to continue.",["هل ما زلت بحاجة إلى مساعدة؟ أعد فتح التذكرة أو أرسل ردًا أدناه للمتابعة.","Hâlâ yardıma mı ihtiyacınız var? Devam etmek için talebi yeniden açın veya aşağıdan yanıt gönderin."]],
+  ["Reopen ticket",["إعادة فتح التذكرة","Talebi yeniden aç"]],
+  ["Explain why you're reopening or add more details…",["وضّح سبب إعادة فتح التذكرة أو أضف تفاصيل أخرى…","Talebi neden yeniden açtığınızı belirtin veya ayrıntı ekleyin…"]],
+  ["Reply & reopen",["إرسال الرد وإعادة فتح التذكرة","Yanıtla ve yeniden aç"]],
+  ["Ticket reopened",["تمت إعادة فتح التذكرة","Talep yeniden açıldı"]],
+  ["Reply sent — ticket reopened",["تم إرسال الرد وإعادة فتح التذكرة","Yanıt gönderildi ve talep yeniden açıldı"]],
+  ["Only resolved tickets can be reopened.",["يمكن إعادة فتح التذاكر المحلولة فقط.","Yalnızca çözülmüş talepler yeniden açılabilir."]],
+  ["Customer reopened resolved ticket — status changed from resolved to open",["أعاد العميل فتح التذكرة وتغيّرت حالتها من محلولة إلى مفتوحة","Müşteri çözülmüş talebi yeniden açtı. Durum açık olarak değiştirildi."]],
+  ["Customer reopened resolved ticket with a reply — status changed from resolved to open",["أعاد العميل فتح التذكرة مع ردّ وتغيّرت حالتها إلى مفتوحة","Müşteri yanıt vererek çözülmüş talebi yeniden açtı. Durum açık olarak değiştirildi."]],
+  ["Customer replied — status changed from {0} to open",["ردّ العميل وتغيّرت الحالة من {0} إلى مفتوحة","Müşteri yanıt verdi. Önceki durum: {0}. Yeni durum: Açık."]],
   ["Language",["اللغة","Dil"]],
   ["Features",["المزايا","Özellikler"]],
   ["Pricing",["الأسعار","Fiyatlar"]],
@@ -388,5 +399,7 @@ export function activityText(body) {
   if (assigned) return tr('{0} assigned the ticket to {1}', assigned[1], assigned[2] === 'nobody' ? tr('Unassigned') : assigned[2]);
   const category = /^(.*) set category to (.+)$/.exec(body);
   if (category) return tr('{0} set category to {1}', category[1], category[2] === 'none' ? tr('None') : categoryLabel(category[2]));
-  return body;
+  const reply = /^Customer replied — status changed from (open|pending|resolved|closed) to open$/.exec(body);
+  if (reply) return tr('Customer replied — status changed from {0} to open', statusLabel(reply[1]));
+  return tr(body);
 }
