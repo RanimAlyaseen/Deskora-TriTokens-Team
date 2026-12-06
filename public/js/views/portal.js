@@ -160,10 +160,18 @@ export async function portalTicket({ app, params, query }) {
               : html`<p class="muted">No replies yet — our team will respond soon. You'll get an email when they do.</p>`}
             ${t.status === 'closed'
               ? html`<p class="muted small">This request is closed. <a href="/portal/${org.slug}">Submit a new request</a> if you need more help.</p>`
-              : html`<form id="reply-form" class="stack reply-form">
-                  <textarea name="body" rows="3" required maxlength="10000" placeholder="Add a reply…"></textarea>
-                  <div class="row-end"><button type="submit" class="btn btn-brand">Send reply</button></div>
-                </form>`}
+              : html`
+                  ${t.status === 'resolved' ? html`<div class="resolved-banner">
+                    <div>
+                      <strong>This request is marked as resolved.</strong>
+                      <p class="muted small">Still need help? Reopen this ticket or send a reply below to continue.</p>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-ghost" id="reopen-btn">Reopen ticket</button>
+                  </div>` : ''}
+                  <form id="reply-form" class="stack reply-form">
+                    <textarea name="body" rows="3" required maxlength="10000" placeholder="${t.status === 'resolved' ? "Explain why you're reopening or add more details…" : 'Add a reply…'}"></textarea>
+                    <div class="row-end"><button type="submit" class="btn btn-brand">${t.status === 'resolved' ? 'Reply & reopen' : 'Send reply'}</button></div>
+                  </form>`}
           </div>
         </div>
         <aside class="stack">
@@ -186,13 +194,25 @@ export async function portalTicket({ app, params, query }) {
       await navigator.clipboard?.writeText(location.origin + location.pathname);
       toast('Link copied');
     });
+    const reopenBtn = $('#reopen-btn');
+    if (reopenBtn) reopenBtn.addEventListener('click', async () => {
+      reopenBtn.disabled = true;
+      try {
+        data = await api('POST', `${path}/reopen`, {});
+        draw();
+        toast('Ticket reopened');
+      } catch (err) {
+        reopenBtn.disabled = false;
+        toast(err.message, 'err');
+      }
+    });
     const reply = $('#reply-form');
     if (reply) bindForm(reply, async ({ body }) => {
-      await api('POST', `${path}/messages`, { body });
-      data = await api('GET', path);
+      const wasResolved = data.ticket.status === 'resolved';
+      data = await api('POST', `${path}/messages`, { body });
       reply.reset();
       draw();
-      toast('Reply sent');
+      toast(wasResolved ? 'Reply sent — ticket reopened' : 'Reply sent');
     });
     const rating = $('#rating-form');
     if (rating) bindForm(rating, async (d) => {
