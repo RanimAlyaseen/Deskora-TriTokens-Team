@@ -17,6 +17,8 @@ function ticketDetail(ctx, number) {
     .map((r) => ({ number: r.number, subject: r.subject, status: r.status, createdAt: r.created_at }));
   return {
     ticket: ticketDto(t),
+    followUpAt: ctx.db.prepare('SELECT due_at FROM follow_ups WHERE ticket_id = ? AND user_id = ?')
+      .get(t.id, ctx.user.id)?.due_at ?? null,
     customerUrl: portalTicketUrl(org.slug, t.public_token),
     messages: listMessages(ctx.db, t.id, { includeInternal: true }),
     customerHistory: history,
@@ -25,6 +27,28 @@ function ticketDetail(ctx, number) {
 
 /** Authenticated agent workspace: queue, ticket detail, replies, stats. */
 export function registerTicketRoutes(router) {
+  router.get('/api/follow-ups/due', requireUser, ({ db, user }) => ({
+    reminders: db.prepare(`SELECT t.number, t.subject, f.due_at AS dueAt FROM follow_ups f
+      JOIN tickets t ON t.id = f.ticket_id WHERE f.user_id = ? AND t.org_id = ? AND f.due_at <= ?
+      ORDER BY f.due_at, t.number`).all(user.id, user.orgId, new Date().toISOString()),
+  }));
+
+  router.post('/api/tickets/:number/follow-up', requireUser, ctx => {
+    const t = getTicketByNumber(ctx.db, ctx.user.orgId, ctx.params.number);
+    const dueAt = ctx.body?.dueAt;
+    const date = typeof dueAt === 'string' ? new Date(dueAt) : new Date(NaN);
+    if (!Number.isFinite(date.getTime()) || date.toISOString() !== dueAt) throw badRequest('Choose a valid date and time.');
+    ctx.db.prepare(`INSERT INTO follow_ups (ticket_id, user_id, due_at) VALUES (?, ?, ?)
+      ON CONFLICT(ticket_id, user_id) DO UPDATE SET due_at = excluded.due_at`).run(t.id, ctx.user.id, dueAt);
+    return { dueAt };
+  });
+
+  router.delete('/api/tickets/:number/follow-up', requireUser, ctx => {
+    const t = getTicketByNumber(ctx.db, ctx.user.orgId, ctx.params.number);
+    ctx.db.prepare('DELETE FROM follow_ups WHERE ticket_id = ? AND user_id = ?').run(t.id, ctx.user.id);
+    return { dueAt: null };
+  });
+
   router.get('/api/reply-templates', requireUser, ({ db, user }) => ({
     templates: db.prepare('SELECT id, name, body FROM reply_templates WHERE org_id = ? ORDER BY name COLLATE NOCASE, id')
       .all(user.orgId),
