@@ -1,0 +1,16 @@
+{
+  "name": "deskora",
+  "version": "1.0.0",
+  "description": "Deskora — multi-tenant help desk SaaS. Customers submit support tickets on a branded company portal; agents triage, reply and resolve.",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node --experimental-sqlite --no-warnings src/server.js",
+    "dev": "node --experimental-sqlite --no-warnings --watch src/server.js",
+    "seed": "node --experimental-sqlite --no-warnings src/seed.js",
+    "test": "node --experimental-sqlite --no-warnings --test test/*.test.js"
+  }
+}

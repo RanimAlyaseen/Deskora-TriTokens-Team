@@ -1,0 +1,332 @@
+import {
+  html, mount, $, $$, api, navigate, onLeave, toast, bindForm, session, setTitle,
+  statusBadge, priorityBadge, timeAgo, fmtDate, fmtMinutes, cap, initials, text,
+} from '../lib.js';
+import { appShell } from './shell.js';
+
+const STATUSES = ['open', 'pending', 'resolved', 'closed'];
+const PRIORITIES = ['urgent', 'high', 'normal', 'low'];
+
+let teamCache = null;
+async function getTeam() {
+  if (!teamCache) teamCache = (await api('GET', '/api/team')).members;
+  return teamCache;
+}
+export const invalidateTeam = () => { teamCache = null; };
+
+// ---- Overview ---------------------------------------------------------------
+export async function overviewPage({ app, query }) {
+  setTitle('Overview');
+  const content = await appShell(app, '/app', 'Overview');
+  if (!content) return;
+  const [stats, recent] = await Promise.all([
+    api('GET', '/api/stats'),
+    api('GET', '/api/tickets?status=active&sort=priority&pageSize=6'),
+  ]);
+  const portalUrl = `${location.origin}/portal/${session.org.slug}`;
+  const max = Math.max(1, ...stats.daily.map((d) => Math.max(d.created, d.resolved)));
+  const activeTotal = stats.byStatus.open + stats.byStatus.pending;
+
+  mount(content, html`
+    ${query.get('welcome') || activeTotal + stats.byStatus.resolved + stats.byStatus.closed === 0 ? html`
+      <div class="welcome card">
+        <h2>🎉 Your help desk is live</h2>
+        <p>Share your customer portal so people can submit tickets with their email, subject and description:</p>
+        <div class="copy-row"><input readonly value="${portalUrl}" id="portal-url" /><button class="btn" id="copy-portal">Copy</button>
+          <a class="btn btn-ghost" href="/portal/${session.org.slug}" target="_blank" rel="noopener">Open</a></div>
+        <p class="muted small">Next: <a href="/app/settings">brand your portal</a> · <a href="/app/team">invite teammates</a></p>
+      </div>` : ''}
+    <div class="stat-grid">
+      <a class="stat" href="/app/tickets?status=open"><span>Open</span><b>${stats.byStatus.open}</b></a>
+      <a class="stat" href="/app/tickets?status=pending"><span>Pending customer</span><b>${stats.byStatus.pending}</b></a>
+      <a class="stat" href="/app/tickets?status=active&assignee=unassigned"><span>Unassigned</span><b>${stats.unassigned}</b></a>
+      <a class="stat" href="/app/tickets?status=active&assignee=me"><span>Assigned to me</span><b>${stats.mine}</b></a>
+      <div class="stat"><span>Avg. first response (7d)</span><b>${fmtMinutes(stats.avgFirstResponseMinutes)}</b></div>
+      <div class="stat"><span>Customer satisfaction</span><b>${stats.csat.average ? `${stats.csat.average} ★` : '—'}</b><small>${stats.csat.count} ratings</small></div>
+    </div>
+    <div class="grid-2-1">
+      <div class="card">
+        <div class="card-head"><h3>Last 14 days</h3>
+          <div class="legend"><span class="lg-created">Created</span><span class="lg-resolved">Resolved</span></div></div>
+        <div class="chart">
+          ${stats.daily.map((d) => html`<div class="chart-col" title="${d.date}: ${d.created} created, ${d.resolved} resolved">
+            <div class="bars"><i class="bar created" data-h="${(d.created / max) * 100}"></i><i class="bar resolved" data-h="${(d.resolved / max) * 100}"></i></div>
+            <span>${new Date(d.date + 'T12:00:00Z').getUTCDate()}</span></div>`)}
+        </div>
+        <p class="muted small">${stats.newThisWeek} new and ${stats.resolvedThisWeek} resolved in the last 7 days.</p>
+      </div>
+      <div class="card">
+        <h3>Active by priority</h3>
+        <ul class="prio-list">
+          ${PRIORITIES.map((p) => html`<li><a href="/app/tickets?status=active&priority=${p}">${priorityBadge(p)}<b>${stats.byPriority[p]}</b></a></li>`)}
+        </ul>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>Needs attention</h3><a href="/app/tickets?status=active&sort=priority">View queue →</a></div>
+      ${recent.tickets.length ? ticketTable(recent.tickets, { compact: true }) : html`<p class="muted">Inbox zero. Nice work! 🎉</p>`}
+    </div>`);
+  $$('.bar', content).forEach((b) => b.style.setProperty('height', `${Math.max(Number(b.dataset.h), 2)}%`));
+  $('#copy-portal')?.addEventListener('click', async () => {
+    await navigator.clipboard?.writeText(portalUrl);
+    toast('Portal link copied');
+  });
+  bindRowLinks(content);
+}
+
+function ticketTable(tickets, { compact = false } = {}) {
+  return html`<div class="table-wrap"><table class="tickets">
+    <thead><tr><th>#</th><th>Subject</th>${compact ? '' : html`<th>Requester</th>`}<th>Status</th><th>Priority</th><th>Assignee</th><th>Updated</th></tr></thead>
+    <tbody>${tickets.map((t) => html`<tr data-href="/app/tickets/${t.number}" tabindex="0">
+      <td class="num">#${t.number}</td>
+      <td class="subj"><a href="/app/tickets/${t.number}">${t.subject}</a>
+        ${t.category ? html`<span class="tag">${t.category}</span>` : ''}
+        ${compact ? html`<div class="muted small">${t.name || t.email}</div>` : ''}</td>
+      ${compact ? '' : html`<td><div>${t.name || '—'}</div><div class="muted small">${t.email}</div></td>`}
+      <td>${statusBadge(t.status)}</td>
+      <td>${priorityBadge(t.priority)}</td>
+      <td>${t.assignee ? html`<span class="avatar sm" title="${t.assignee.name}">${initials(t.assignee.name)}</span> ${t.assignee.name}` : html`<span class="muted">Unassigned</span>`}</td>
+      <td class="muted nowrap" title="${fmtDate(t.updatedAt)}">${timeAgo(t.updatedAt)}</td>
+    </tr>`)}</tbody></table></div>`;
+}
+
+function bindRowLinks(root) {
+  $$('tr[data-href]', root).forEach((tr) => {
+    tr.addEventListener('click', (e) => { if (!e.target.closest('a')) navigate(tr.dataset.href); });
+    tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') navigate(tr.dataset.href); });
+  });
+}
+
+// ---- Ticket queue -----------------------------------------------------------
+export async function ticketsPage({ app, query }) {
+  setTitle('Tickets');
+  const content = await appShell(app, '/app/tickets', 'Tickets');
+  if (!content) return;
+  $('#topbar-actions').innerHTML = '<button class="btn btn-sm" id="new-ticket">+ New ticket</button>';
+  $('#new-ticket').addEventListener('click', () => newTicketDialog());
+
+  const f = {
+    status: query.get('status') ?? 'active',
+    priority: query.get('priority') || '',
+    assignee: query.get('assignee') || '',
+    category: query.get('category') || '',
+    sort: query.get('sort') || 'updated',
+    q: query.get('q') || '',
+    page: Number(query.get('page')) || 1,
+  };
+  const params = new URLSearchParams(Object.entries(f).filter(([, v]) => v !== '' && v !== null));
+  const [data, team] = await Promise.all([api('GET', `/api/tickets?${params}`), getTeam()]);
+  const c = data.counts;
+  const tabs = [
+    ['active', 'Active', c.open + c.pending], ['open', 'Open', c.open], ['pending', 'Pending', c.pending],
+    ['resolved', 'Resolved', c.resolved], ['closed', 'Closed', c.closed], ['', 'All', c.open + c.pending + c.resolved + c.closed],
+  ];
+  const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
+  const link = (over) => {
+    const p = new URLSearchParams(Object.entries({ ...f, page: 1, ...over }).filter(([, v]) => v !== '' && v !== null && v !== 1));
+    if (!p.has('status')) p.set('status', '');
+    return `/app/tickets?${p}`;
+  };
+
+  mount(content, html`
+    <div class="tabs">${tabs.map(([v, label, n]) => html`<a href="${link({ status: v })}" class="${f.status === v ? 'active' : ''}">${label}<span class="count">${n}</span></a>`)}</div>
+    <form class="filters" id="filters">
+      <input type="search" name="q" value="${f.q}" placeholder="Search subject, email or #number…" />
+      <select name="priority"><option value="">Any priority</option>
+        ${PRIORITIES.map((p) => html`<option value="${p}" ${f.priority === p ? 'selected' : ''}>${cap(p)}</option>`)}</select>
+      <select name="assignee"><option value="">Anyone</option>
+        <option value="me" ${f.assignee === 'me' ? 'selected' : ''}>Assigned to me</option>
+        <option value="unassigned" ${f.assignee === 'unassigned' ? 'selected' : ''}>Unassigned</option>
+        ${team.map((m) => html`<option value="${m.id}" ${f.assignee === String(m.id) ? 'selected' : ''}>${m.name}</option>`)}</select>
+      <select name="category"><option value="">Any category</option>
+        ${session.org.categories.map((cat) => html`<option ${f.category === cat ? 'selected' : ''}>${cat}</option>`)}</select>
+      <select name="sort">
+        ${[['updated', 'Recently updated'], ['newest', 'Newest first'], ['oldest', 'Oldest first'], ['priority', 'Priority']].map(([v, l]) =>
+          html`<option value="${v}" ${f.sort === v ? 'selected' : ''}>${l}</option>`)}</select>
+    </form>
+    <div class="card flush">
+      ${data.tickets.length ? ticketTable(data.tickets) : html`<div class="empty"><p>No tickets match these filters.</p>
+        ${f.q || f.priority || f.assignee || f.category ? html`<a href="/app/tickets?status=${f.status}" class="btn btn-ghost btn-sm">Clear filters</a>` : ''}</div>`}
+    </div>
+    ${pages > 1 ? html`<div class="pager">
+      ${f.page > 1 ? html`<a class="btn btn-ghost btn-sm" href="${link({ page: f.page - 1 })}">← Prev</a>` : ''}
+      <span class="muted">Page ${f.page} of ${pages} · ${data.total} tickets</span>
+      ${f.page < pages ? html`<a class="btn btn-ghost btn-sm" href="${link({ page: f.page + 1 })}">Next →</a>` : ''}
+    </div>` : html`<p class="muted small center">${data.total} ticket${data.total === 1 ? '' : 's'}</p>`}`);
+
+  bindRowLinks(content);
+  const form = $('#filters');
+  const apply = () => {
+    const d = Object.fromEntries(new FormData(form));
+    navigate(link({ ...d, q: d.q.trim() }), { replace: true });
+  };
+  $$('select', form).forEach((s) => s.addEventListener('change', apply));
+  let t;
+  form.elements.q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(apply, 400); });
+  form.addEventListener('submit', (e) => { e.preventDefault(); apply(); });
+  if (f.q) { const q = form.elements.q; q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+  onLeave(() => clearTimeout(t));
+}
+
+function newTicketDialog() {
+  const dlg = document.createElement('dialog');
+  dlg.className = 'modal';
+  dlg.innerHTML = html`<form method="dialog" id="new-ticket-form" class="stack" novalidate>
+    <h2>New ticket</h2>
+    <p class="muted small">Log a request on behalf of a customer (e.g. from a phone call). They'll get a confirmation email.</p>
+    <div class="form-error" hidden></div>
+    <div class="row-2"><label>Customer email<input name="email" type="email" required /></label>
+      <label>Customer name<input name="name" maxlength="80" /></label></div>
+    <label>Subject<input name="subject" required maxlength="150" /></label>
+    <div class="row-2">
+      <label>Category<select name="category"><option value="">None</option>${session.org.categories.map((c) => html`<option>${c}</option>`)}</select></label>
+      <label>Priority<select name="priority">${PRIORITIES.map((p) => html`<option value="${p}" ${p === 'normal' ? 'selected' : ''}>${cap(p)}</option>`)}</select></label>
+    </div>
+    <label>Description<textarea name="description" rows="5" required maxlength="10000"></textarea></label>
+    <div class="row-end"><button type="button" class="btn btn-ghost" value="cancel" id="cancel">Cancel</button><button type="submit" class="btn">Create ticket</button></div>
+  </form>`.s;
+  document.body.appendChild(dlg);
+  dlg.showModal();
+  dlg.addEventListener('close', () => dlg.remove());
+  $('#cancel', dlg).addEventListener('click', () => dlg.close());
+  bindForm($('#new-ticket-form', dlg), async (data) => {
+    const r = await api('POST', '/api/tickets', data);
+    dlg.close();
+    toast(`Ticket #${r.ticket.number} created`);
+    navigate(`/app/tickets/${r.ticket.number}`);
+  });
+}
+
+// ---- Ticket detail ----------------------------------------------------------
+function threadItem(m, t) {
+  if (m.authorType === 'system') {
+    return html`<li class="event"><span>${m.body}</span><time title="${fmtDate(m.createdAt)}">${timeAgo(m.createdAt)}</time></li>`;
+  }
+  const isCustomer = m.authorType === 'customer';
+  const name = isCustomer ? t.name || t.email : m.authorName;
+  return html`<li class="msg ${isCustomer ? 'msg-theirs' : 'msg-mine'} ${m.internal ? 'msg-internal' : ''}">
+    <div class="msg-meta"><span class="avatar sm">${initials(name)}</span><b>${name}</b>
+      ${m.internal ? html`<span class="tag tag-note">Internal note</span>` : ''}
+      <time title="${fmtDate(m.createdAt)}">${timeAgo(m.createdAt)}</time></div>
+    ${text(m.body)}
+  </li>`;
+}
+
+export async function ticketPage({ app, params }) {
+  const content = await appShell(app, '/app/tickets', `Ticket #${params.number}`);
+  if (!content) return;
+  let data;
+  try {
+    data = await api('GET', `/api/tickets/${encodeURIComponent(params.number)}`);
+  } catch (err) {
+    return mount(content, html`<div class="card center"><h2>Ticket not found</h2><p class="muted">${err.message}</p><a class="btn" href="/app/tickets">Back to tickets</a></div>`);
+  }
+  const team = await getTeam();
+  let mode = 'reply';
+
+  const draw = () => {
+    const t = data.ticket;
+    setTitle(`#${t.number} ${t.subject}`);
+    const draft = $('#composer textarea')?.value || '';
+    mount(content, html`
+      <a href="/app/tickets" class="back">← All tickets</a>
+      <div class="ticket-layout">
+        <section class="stack">
+          <div class="card">
+            <div class="ticket-head">${statusBadge(t.status)} ${priorityBadge(t.priority)}
+              ${t.category ? html`<span class="tag">${t.category}</span>` : ''}<span class="muted small">via ${t.source}</span></div>
+            <h2 class="ticket-subject">${t.subject}</h2>
+            <div class="msg msg-theirs original-msg">
+              <div class="msg-meta"><span class="avatar sm">${initials(t.name || t.email)}</span><b>${t.name || t.email}</b>
+                <time title="${fmtDate(t.createdAt)}">${timeAgo(t.createdAt)}</time></div>
+              ${text(t.description)}
+            </div>
+            <ul class="thread">${data.messages.map((m) => threadItem(m, t))}</ul>
+          </div>
+          <form id="composer" class="card composer ${mode === 'note' ? 'is-note' : ''}">
+            <div class="composer-tabs">
+              <button type="button" data-mode="reply" class="${mode === 'reply' ? 'active' : ''}">Reply to customer</button>
+              <button type="button" data-mode="note" class="${mode === 'note' ? 'active' : ''}">Internal note</button>
+            </div>
+            <textarea name="body" rows="5" required maxlength="10000"
+              placeholder="${mode === 'note' ? 'Only your team can see internal notes…' : `Write your reply to ${t.name || t.email}…`}"></textarea>
+            <div class="composer-actions">
+              <span class="muted small">${mode === 'note' ? '🔒 Not visible to the customer' : `✉ Emailed to ${t.email}`}</span>
+              <div class="row-end">
+                ${mode === 'reply' ? html`<select name="status" title="Set status after sending">
+                  <option value="">Keep status (${t.status})</option>
+                  ${STATUSES.map((s) => html`<option value="${s}" ${s === 'pending' && t.status === 'open' ? 'selected' : ''}>Send & set ${s}</option>`)}
+                </select>` : ''}
+                <button type="submit" class="btn">${mode === 'note' ? 'Add note' : 'Send reply'}</button>
+              </div>
+            </div>
+          </form>
+        </section>
+        <aside class="stack">
+          <div class="card">
+            <h3>Properties</h3>
+            <form id="props" class="stack">
+              <label>Status<select name="status">${STATUSES.map((s) => html`<option value="${s}" ${t.status === s ? 'selected' : ''}>${cap(s)}</option>`)}</select></label>
+              <label>Priority<select name="priority">${PRIORITIES.map((p) => html`<option value="${p}" ${t.priority === p ? 'selected' : ''}>${cap(p)}</option>`)}</select></label>
+              <label>Assignee<select name="assigneeId"><option value="">Unassigned</option>
+                ${team.map((m) => html`<option value="${m.id}" ${t.assignee?.id === m.id ? 'selected' : ''}>${m.name}${m.id === session.user.id ? ' (me)' : ''}</option>`)}</select></label>
+              <label>Category<select name="category"><option value="">None</option>
+                ${[...new Set([...session.org.categories, ...(t.category ? [t.category] : [])])].map((c) => html`<option ${t.category === c ? 'selected' : ''}>${c}</option>`)}</select></label>
+            </form>
+            ${t.assignee?.id !== session.user.id ? html`<button class="btn btn-ghost btn-sm btn-block" id="take">Assign to me</button>` : ''}
+          </div>
+          <div class="card">
+            <h3>Customer</h3>
+            <p><b>${t.name || '—'}</b><br /><a href="mailto:${t.email}">${t.email}</a></p>
+            ${data.customerHistory.length ? html`<h4>Other requests</h4><ul class="link-list">
+              ${data.customerHistory.map((h) => html`<li><a href="/app/tickets/${h.number}"><b>#${h.number}</b> ${h.subject} ${statusBadge(h.status)}</a></li>`)}</ul>` : ''}
+            <a class="small" href="${data.customerUrl}" target="_blank" rel="noopener">↗ View as customer</a>
+          </div>
+          <div class="card">
+            <h3>Details</h3>
+            <dl class="props">
+              <dt>Created</dt><dd>${fmtDate(t.createdAt)}</dd>
+              <dt>First response</dt><dd>${t.firstResponseAt ? fmtDate(t.firstResponseAt) : html`<span class="muted">Awaiting reply</span>`}</dd>
+              <dt>Resolved</dt><dd>${fmtDate(t.resolvedAt)}</dd>
+              <dt>Rating</dt><dd>${t.rating ? html`<span class="stars-static">${'★'.repeat(t.rating)}${'☆'.repeat(5 - t.rating)}</span>` : '—'}</dd>
+            </dl>
+            ${t.ratingComment ? html`<blockquote>${t.ratingComment}</blockquote>` : ''}
+          </div>
+        </aside>
+      </div>`);
+    if (draft) $('#composer textarea').value = draft;
+
+    $$('.composer-tabs button', content).forEach((b) => b.addEventListener('click', () => { mode = b.dataset.mode; draw(); $('#composer textarea').focus(); }));
+    bindForm($('#composer'), async (d) => {
+      if (!d.body.trim()) throw new Error('Write a message first');
+      data = await api('POST', `/api/tickets/${t.number}/messages`, { body: d.body, internal: mode === 'note', status: d.status || undefined });
+      $('#composer textarea').value = '';
+      draw();
+      toast(mode === 'note' ? 'Note added' : 'Reply sent');
+    });
+    $$('#props select', content).forEach((s) => s.addEventListener('change', async () => {
+      const v = s.value;
+      const body = { [s.name]: s.name === 'assigneeId' ? (v ? Number(v) : null) : v || null };
+      try {
+        data = await api('PATCH', `/api/tickets/${t.number}`, body);
+        draw();
+        toast('Ticket updated');
+      } catch (err) { toast(err.message, 'error'); }
+    }));
+    $('#take')?.addEventListener('click', async () => {
+      data = await api('PATCH', `/api/tickets/${t.number}`, { assigneeId: session.user.id });
+      draw();
+      toast('Assigned to you');
+    });
+  };
+  draw();
+
+  const timer = setInterval(async () => {
+    if (document.hidden || $('#composer textarea')?.value) return;
+    try {
+      const fresh = await api('GET', `/api/tickets/${data.ticket.number}`);
+      if (fresh.messages.length !== data.messages.length || fresh.ticket.updatedAt !== data.ticket.updatedAt) { data = fresh; draw(); }
+    } catch { /* ignore */ }
+  }, 15000);
+  onLeave(() => clearInterval(timer));
+}

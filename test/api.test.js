@@ -1,0 +1,185 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createApp } from '../src/server.js';
+
+process.env.LOG_EMAILS = '0';
+
+let server, db, base;
+
+before(async () => {
+  ({ server, db } = createApp({ dbFile: ':memory:', limits: { auth: 1000, portal: 1000 } }));
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+after(() => server.close());
+
+/** Tiny client that keeps a cookie jar per "browser". */
+function client() {
+  let cookie = '';
+  return async (method, path, body, headers = {}) => {
+    const res = await fetch(base + path, {
+      method,
+      headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(cookie ? { cookie } : {}), ...headers },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const set = res.headers.getSetCookie();
+    if (set.length) cookie = set.map((c) => c.split(';')[0]).join('; ');
+    return { status: res.status, body: await res.json() };
+  };
+}
+
+const owner = client();
+const customer = client();
+let slug, ticketToken, ticketNumber;
+
+test('company signs up and gets a portal slug', async () => {
+  const r = await owner('POST', '/api/auth/signup', { orgName: 'Globex Corp', name: 'Hank', email: 'hank@globex.test', password: 'supersecret' });
+  assert.equal(r.status, 201);
+  assert.equal(r.body.user.role, 'owner');
+  slug = r.body.org.slug;
+  assert.equal(slug, 'globex-corp');
+
+  const dup = await client()('POST', '/api/auth/signup', { orgName: 'X', name: 'Y', email: 'HANK@globex.test', password: 'supersecret' });
+  assert.equal(dup.status, 409);
+});
+
+test('login rejects wrong password and accepts correct one', async () => {
+  const c = client();
+  assert.equal((await c('POST', '/api/auth/login', { email: 'hank@globex.test', password: 'nope-nope' })).status, 401);
+  const ok = await c('POST', '/api/auth/login', { email: 'hank@globex.test', password: 'supersecret' });
+  assert.equal(ok.status, 200);
+  assert.equal((await c('GET', '/api/auth/me')).body.user.email, 'hank@globex.test');
+});
+
+test('customer submits a ticket with email, subject and description', async () => {
+  const portal = await customer('GET', `/api/portal/${slug}`);
+  assert.equal(portal.body.name, 'Globex Corp');
+
+  const bad = await customer('POST', `/api/portal/${slug}/tickets`, { email: 'not-an-email', subject: 'Hi', description: 'short' });
+  assert.equal(bad.status, 400);
+  assert.ok(bad.body.details.email);
+
+  const r = await customer('POST', `/api/portal/${slug}/tickets`, {
+    email: 'Jane@Customer.io', name: 'Jane', subject: 'Cannot reset password', description: 'The reset link in the email gives a 404 page.', category: 'Account',
+  });
+  assert.equal(r.status, 201);
+  assert.equal(r.body.ticket.number, 1001);
+  assert.equal(r.body.ticket.status, 'open');
+  assert.ok(r.body.ticket.token.length > 20);
+  ticketToken = r.body.ticket.token;
+  ticketNumber = r.body.ticket.number;
+
+  const view = await customer('GET', `/api/portal/${slug}/tickets/${ticketToken}`);
+  assert.equal(view.body.ticket.subject, 'Cannot reset password');
+  assert.equal(view.body.ticket.email, 'jane@customer.io');
+
+  const email = db.prepare('SELECT * FROM outbox WHERE to_email = ?').get('jane@customer.io');
+  assert.match(email.subject, /#1001/);
+});
+
+test('honeypot field rejects bots', async () => {
+  const r = await customer('POST', `/api/portal/${slug}/tickets`, { email: 'bot@spam.io', subject: 'Buy now', description: 'Cheap stuff here!!', website: 'http://spam' });
+  assert.equal(r.status, 400);
+});
+
+test('unauthenticated users cannot read the agent queue', async () => {
+  assert.equal((await customer('GET', '/api/tickets')).status, 401);
+});
+
+test('agent sees the ticket, filters, replies, and customer sees public reply only', async () => {
+  const q = await owner('GET', '/api/tickets?status=open&priority=normal');
+  assert.equal(q.body.total, 1);
+  assert.equal(q.body.counts.open, 1);
+  assert.equal((await owner('GET', '/api/tickets?priority=urgent')).body.total, 0);
+  assert.equal((await owner('GET', '/api/tickets?q=jane')).body.total, 1);
+  assert.equal((await owner('GET', `/api/tickets?q=%23${ticketNumber}`)).body.total, 1);
+
+  await owner('POST', `/api/tickets/${ticketNumber}/messages`, { body: 'Customer is on legacy SSO', internal: true });
+  const reply = await owner('POST', `/api/tickets/${ticketNumber}/messages`, { body: 'We fixed the link, please try again!', status: 'pending' });
+  assert.equal(reply.status, 201);
+  assert.equal(reply.body.ticket.status, 'pending');
+  assert.equal(reply.body.ticket.assignee.name, 'Hank'); // auto-assigned on first reply
+  assert.ok(reply.body.ticket.firstResponseAt);
+
+  const view = await customer('GET', `/api/portal/${slug}/tickets/${ticketToken}`);
+  assert.equal(view.body.messages.length, 1);
+  assert.equal(view.body.messages[0].body, 'We fixed the link, please try again!');
+  assert.ok(!JSON.stringify(view.body).includes('legacy SSO'));
+});
+
+test('customer reply re-opens ticket; rating only after resolution', async () => {
+  const early = await customer('POST', `/api/portal/${slug}/tickets/${ticketToken}/rating`, { rating: 5 });
+  assert.equal(early.status, 400);
+
+  await customer('POST', `/api/portal/${slug}/tickets/${ticketToken}/messages`, { body: 'Still broken :(' });
+  let t = await owner('GET', `/api/tickets/${ticketNumber}`);
+  assert.equal(t.body.ticket.status, 'open');
+
+  t = await owner('PATCH', `/api/tickets/${ticketNumber}`, { status: 'resolved', priority: 'high' });
+  assert.equal(t.body.ticket.status, 'resolved');
+  assert.equal(t.body.ticket.priority, 'high');
+  assert.ok(t.body.messages.some((m) => m.authorType === 'system' && m.body.includes('priority')));
+
+  const rate = await customer('POST', `/api/portal/${slug}/tickets/${ticketToken}/rating`, { rating: 4, comment: 'Thanks!' });
+  assert.equal(rate.status, 200);
+  const stats = await owner('GET', '/api/stats');
+  assert.equal(stats.body.csat.average, 4);
+  assert.equal(stats.body.byStatus.resolved, 1);
+});
+
+test('tenants are isolated from each other', async () => {
+  const other = client();
+  await other('POST', '/api/auth/signup', { orgName: 'Initech', name: 'Bill', email: 'bill@initech.test', password: 'supersecret' });
+  assert.equal((await other('GET', `/api/tickets/${ticketNumber}`)).status, 404);
+  assert.equal((await other('GET', '/api/tickets')).body.total, 0);
+  assert.equal((await customer('GET', `/api/portal/initech/tickets/${ticketToken}`)).status, 404);
+});
+
+test('team invites respect plan limits and roles', async () => {
+  const inv = await owner('POST', '/api/team/invites', { email: 'agent@globex.test', role: 'agent' });
+  assert.equal(inv.status, 201);
+  const token = inv.body.inviteUrl.split('/invite/')[1];
+
+  // Free plan allows 2 seats: owner + 1 pending invite → full.
+  const over = await owner('POST', '/api/team/invites', { email: 'third@globex.test', role: 'agent' });
+  assert.equal(over.status, 402);
+
+  const agent = client();
+  const acc = await agent('POST', `/api/invites/${token}/accept`, { name: 'Alice', password: 'agentpass1' });
+  assert.equal(acc.status, 201);
+  assert.equal(acc.body.user.role, 'agent');
+  assert.equal((await agent('GET', '/api/tickets')).body.total, 1);
+  assert.equal((await agent('PATCH', '/api/org', { name: 'Hacked' })).status, 403);
+  assert.equal((await agent('POST', '/api/billing/plan', { plan: 'business' })).status, 403);
+});
+
+test('API keys require a paid plan and authenticate the REST API', async () => {
+  assert.equal((await owner('POST', '/api/api-keys', { name: 'Zapier' })).status, 402);
+  assert.equal((await owner('POST', '/api/billing/plan', { plan: 'pro' })).body.currentPlan, 'pro');
+  const k = await owner('POST', '/api/api-keys', { name: 'Zapier' });
+  assert.equal(k.status, 201);
+  const api = client();
+  const auth = { authorization: `Bearer ${k.body.key}` };
+  assert.equal((await api('GET', '/api/v1/tickets')).status, 401);
+  const created = await api('POST', '/api/v1/tickets', { email: 'bot@integr.io', subject: 'From API', description: 'Created via REST', priority: 'urgent' }, auth);
+  assert.equal(created.status, 201);
+  assert.equal(created.body.data.source, 'api');
+  const list = await api('GET', '/api/v1/tickets?priority=urgent', null, auth);
+  assert.equal(list.body.total, 1);
+});
+
+test('rejects non-JSON bodies (CSRF defence)', async () => {
+  const res = await fetch(`${base}/api/portal/${slug}/tickets`, {
+    method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'email=a@b.co&subject=hey&description=helloworld',
+  });
+  assert.equal(res.status, 415);
+});
+
+test('serves the SPA shell for app routes and blocks path traversal', async () => {
+  const res = await fetch(`${base}/portal/${slug}`);
+  assert.equal(res.status, 200);
+  assert.match(await res.text(), /<div id="app">/);
+  assert.ok(res.headers.get('content-security-policy'));
+  const trav = await fetch(`${base}/..%2f..%2fpackage.json`);
+  assert.notEqual(trav.status, 200);
+});
