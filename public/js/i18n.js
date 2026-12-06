@@ -1,5 +1,11 @@
 // English is the source language. Only UI labels are looked up in this catalog.
 const messages = new Map([
+  ["Saved replies", ["الردود الجاهزة", "Hazır yanıtlar"]],
+  ["New saved reply", ["ردّ جاهز جديد", "Yeni hazır yanıt"]],
+  ["Save for team", ["حفظ للفريق", "Ekip için kaydet"]],
+  ["No saved replies yet.", ["لا توجد ردود جاهزة بعد.", "Henüz hazır yanıt yok."]],
+  ["Close", ["إغلاق", "Kapat"]],
+  ["This reply would exceed the message length limit.", ["إدراج هذا الرد يتجاوز الحد الأقصى لطول الرسالة.", "Bu yanıt iletinin uzunluk sınırını aşar."]],
   ["This request is marked as resolved.",["تم تحديد حالة هذا الطلب على أنه محلول.","Bu talep çözüldü olarak işaretlendi."]],
   ["Still need help? Reopen this ticket or send a reply below to continue.",["هل ما زلت بحاجة إلى مساعدة؟ أعد فتح التذكرة أو أرسل ردًا أدناه للمتابعة.","Hâlâ yardıma mı ihtiyacınız var? Devam etmek için talebi yeniden açın veya aşağıdan yanıt gönderin."]],
   ["Reopen ticket",["إعادة فتح التذكرة","Talebi yeniden aç"]],
