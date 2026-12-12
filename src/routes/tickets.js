@@ -1,6 +1,7 @@
 import { badRequest } from '../http.js';
 import { requireUser } from '../auth.js';
 import { validate } from '../validate.js';
+import { generateDraft } from '../ai-draft.js';
 import { sendEmail, portalTicketUrl } from '../mailer.js';
 import {
   PRIORITIES, STATUSES, addMessage, createTicket, getTicketByNumber, listMessages, queryTickets, ticketDto, updateTicket,
@@ -85,6 +86,13 @@ export function registerTicketRoutes(router) {
   });
 
   router.get('/api/tickets/:number', requireUser, (ctx) => ticketDetail(ctx, ctx.params.number));
+
+  router.post('/api/tickets/:number/ai-draft', requireUser, (ctx) => {
+    const ticket = getTicketByNumber(ctx.db, ctx.user.orgId, ctx.params.number);
+    const latest = ctx.db.prepare(`SELECT body FROM messages
+      WHERE ticket_id = ? AND author_type = 'customer' AND internal = 0 ORDER BY id DESC LIMIT 1`).get(ticket.id);
+    return generateDraft(ticket.subject, latest?.body ?? ticket.description);
+  });
 
   router.patch('/api/tickets/:number', requireUser, (ctx) => {
     const data = validate(ctx.body, {

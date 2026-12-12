@@ -258,7 +258,8 @@ export async function ticketPage({ app, params }) {
             <div class="composer-actions">
               <span class="muted small">${mode === 'note' ? tr("🔒 Not visible to the customer") : tr("✉ Emailed to {0}", t.email)}</span>
               <div class="row-end">
-                ${mode === 'reply' ? html`<select name="status" title="${tr("Set status after sending")}">
+                ${mode === 'reply' ? html`<button type="button" id="ai-draft" class="btn btn-ghost">${tr("AI Draft")}</button>
+                  <select name="status" title="${tr("Set status after sending")}">
                   <option value="">${tr("Keep status ({0})", cap(t.status))}</option>
                   ${STATUSES.map((s) => html`<option value="${s}" ${s === 'pending' && t.status === 'open' ? 'selected' : ''}>${tr("Send & set {0}", cap(s))}</option>`)}
                 </select>` : ''}
@@ -301,6 +302,29 @@ export async function ticketPage({ app, params }) {
         </aside>
       </div>`);
     if (draft) $('#composer textarea').value = draft;
+    const draftButton = $('#ai-draft', content);
+    draftButton?.addEventListener('click', async () => {
+      const editor = $('#composer textarea', content);
+      const before = editor.value;
+      draftButton.disabled = true;
+      draftButton.textContent = tr('Drafting…');
+      try {
+        const { reply } = await api('POST', `/api/tickets/${t.number}/ai-draft`, {});
+        if (!editor.isConnected) return;
+        if (editor.value !== before || (before && before.length + 2 + reply.length > editor.maxLength)) {
+          toast('Your reply was kept. Try AI Draft again when ready.');
+          return;
+        }
+        editor.value = before ? `${before}\n\n${reply}` : reply;
+        editor.focus();
+      } catch (err) {
+        if (editor.isConnected) toast(err.status === 504 ? 'AI Draft took too long. Try again or write your reply.'
+          : 'AI Draft is unavailable. Try again later or write your reply.', 'error');
+      } finally {
+        draftButton.disabled = false;
+        draftButton.textContent = tr('AI Draft');
+      }
+    });
     showReminderForm($('#my-reminder', content), t.number, data.followUpAt, value => { data.followUpAt = value; });
 
     $$('.composer-tabs [data-mode]', content).forEach((b) => b.addEventListener('click', () => { mode = b.dataset.mode; draw(); $('#composer textarea').focus(); }));

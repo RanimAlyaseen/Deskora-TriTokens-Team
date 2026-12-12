@@ -90,6 +90,68 @@ test('honeypot field rejects bots', async () => {
   assert.equal(r.status, 400);
 });
 
+test('AI Draft uses only customer context and leaves sending to the agent', async (t) => {
+  const realFetch = globalThis.fetch;
+  const previousKey = process.env.GEMINI_API_KEY;
+  t.after(() => {
+    if (previousKey === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = previousKey;
+  });
+  process.env.GEMINI_API_KEY = 'test-only';
+  const prompts = [];
+  let providerResponse = Response.json({ candidates: [{ finishReason: 'STOP', content: {
+    parts: [{ text: JSON.stringify({ reply: 'Could you try opening a fresh reset link?' }) }],
+  } }] });
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url.startsWith(base + '/')) return realFetch(url, options);
+    assert.equal(new URL(url).hostname, 'generativelanguage.googleapis.com');
+    assert.equal(options.headers['x-goog-api-key'], 'test-only');
+    options.signal.throwIfAborted();
+    const request = JSON.parse(options.body);
+    assert.equal(request.generationConfig.responseMimeType, 'application/json');
+    prompts.push(JSON.parse(request.contents[0].parts[0].text));
+    return providerResponse.clone();
+  });
+  const path = `/api/tickets/${ticketNumber}/ai-draft`;
+  const other = client();
+  const signup = await other('POST', '/api/auth/signup', { orgName: 'Other workspace', name: 'Sam', email: 'sam@other.test', password: 'test-password' });
+  assert.equal((await other('POST', path, {})).status, 404);
+  assert.equal((await customer('POST', path, {})).status, 401);
+  assert.equal(prompts.length, 0);
+  const before = await owner('GET', `/api/tickets/${ticketNumber}`);
+  const outboxSize = () => db.prepare('SELECT COUNT(*) AS n FROM outbox').get().n;
+  const mailBefore = outboxSize();
+  const result = await owner('POST', path, {});
+  assert.deepEqual(result, { status: 200, body: { reply: 'Could you try opening a fresh reset link?' } });
+  assert.deepEqual(prompts[0], { subject: before.body.ticket.subject, message: before.body.ticket.description });
+  assert.deepEqual(await owner('GET', `/api/tickets/${ticketNumber}`), before);
+  assert.equal(outboxSize(), mailBefore);
+
+  // Both workspaces have the same ticket number but different customer messages.
+  const portal = `/api/portal/${signup.body.org.slug}/tickets`;
+  const extra = await customer('POST', portal, {
+    email: 'draft@example.test', subject: 'Delivery question', description: 'When should my order arrive?',
+  });
+  const ticket = extra.body.ticket;
+  assert.equal(ticket.number, ticketNumber);
+  await customer('POST', `${portal}/${ticket.token}/messages`, { body: 'It arrived damaged.' });
+  await other('POST', `/api/tickets/${ticket.number}/messages`, { body: 'Team-only detail', internal: true });
+  assert.equal((await other('POST', path, {})).status, 200);
+  assert.deepEqual(prompts.at(-1), { subject: ticket.subject, message: 'It arrived damaged.' });
+  providerResponse = Response.json({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'invalid' }] } }] });
+  assert.equal((await owner('POST', path, {})).status, 503);
+  providerResponse = new Response('provider details', { status: 429 });
+  const failed = await owner('POST', path, {});
+  assert.equal(failed.status, 503);
+  assert.match(failed.body.error, /write your reply/);
+  t.mock.method(AbortSignal, 'timeout', () => AbortSignal.abort());
+  assert.equal((await owner('POST', path, {})).status, 504);
+  const calls = prompts.length;
+  process.env.GEMINI_API_KEY = '';
+  assert.equal((await owner('POST', path, {})).status, 503);
+  assert.equal(prompts.length, calls);
+});
+
 test('unauthenticated users cannot read the agent queue', async () => {
   assert.equal((await customer('GET', '/api/tickets')).status, 401);
 });
