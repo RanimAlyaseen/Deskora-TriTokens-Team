@@ -1,5 +1,16 @@
 // English is the source language. Only UI labels are looked up in this catalog.
 const messages = new Map([
+  ["Follow-ups due", ["المتابعات المستحقة", "Zamanı gelen takipler"]],
+  ["My follow-up reminder", ["تذكير المتابعة الخاص بي", "Takip hatırlatıcım"]],
+  ["Remind me at", ["ذكّرني في", "Hatırlatma zamanı"]],
+  ["Set reminder", ["إضافة تذكير", "Hatırlatıcı oluştur"]],
+  ["Update reminder", ["تحديث التذكير", "Hatırlatıcıyı güncelle"]],
+  ["Cancel reminder", ["إلغاء التذكير", "Hatırlatıcıyı iptal et"]],
+  ["Reminder saved", ["تم حفظ التذكير", "Hatırlatıcı kaydedildi"]],
+  ["Reminder canceled", ["تم إلغاء التذكير", "Hatırlatıcı iptal edildi"]],
+  ["No follow-ups due.", ["لا توجد متابعات مستحقة.", "Zamanı gelen takip yok."]],
+  ["Mark complete", ["تمّت المتابعة", "Tamamlandı olarak işaretle"]],
+  ["Choose a valid date and time.", ["اختر تاريخًا ووقتًا صالحين.", "Geçerli bir tarih ve saat seçin."]],
   ["Automatic reply", ["ردّ تلقائي", "Otomatik yanıt"]],
   ["We received your request and will get back to you soon.", ["استلمنا طلبك وسنردّ عليك قريبًا.", "Talebinizi aldık. Size yakında yanıt vereceğiz."]],
   ["Saved replies", ["الردود الجاهزة", "Hazır yanıtlar"]],

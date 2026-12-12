@@ -2,51 +2,65 @@
 
 ## 1. Product
 
-- Deskora is a help desk for companies that need a branded customer portal and a shared ticket queue for their support team.
+- Deskora is a multi-tenant help desk for growing small and midsize businesses that need branded customer portals and a shared support inbox.
 
 ## 2. Users & channels
 
-- Owners and admins manage the workspace, team, and portal settings.
-- Agents triage tickets, reply to customers, add private notes, and resolve cases.
-- End customers submit the portal help form and use a private link to track tickets and reply.
-- Email notifications appear in the local outbox. v0 has no live email delivery, inbound email intake, or WhatsApp integration.
+- Owners and admins register workspaces, configure portals, invite teammates, manage API access, and select plans.
+- Agents triage, prioritize, assign, answer, and resolve tickets. They can add private notes.
+- Customers use the help form without an account. A spam honeypot helps filter submissions.
+- Email notifications go to a simulated outbox. v0 has no live delivery or inbound email intake.
+- WhatsApp is planned for a future release.
 
 ## 3. What exists now
 
-- Public pages include landing, login, signup, invitation acceptance, and page not found.
-- The customer portal includes the help form, submission confirmation, and private ticket conversation.
-- The agent workspace includes the overview, ticket queue, and ticket detail.
-- Workspace management includes team, settings, API keys, billing, and email log.
+- Public screens cover landing (`/`), login (`/login`), signup (`/signup`), invite acceptance (`/invite/:token`), and page not found.
+- The help form at `/portal/:slug` confirms submission with a ticket number and private link.
+- Customers track, reply to, reopen, and rate resolved tickets (1–5 stars) at `/portal/:slug/t/:token`.
+- The overview at `/app` shows metrics and a 14-day chart. Filter `/app/tickets` by status, priority, assignee, or category, or search the queue.
+- Ticket detail at `/app/tickets/:number` includes metadata controls, replies, saved templates, internal notes, and private follow-up reminders.
+- Manage members and invitations within plan seat limits at `/app/team`. Set portal colors, welcome text, and categories at `/app/settings`.
+- Manage keys for `/api/v1/tickets` at `/app/api`, select Free, Pro, or Business at `/app/billing`, and inspect the outbox at `/app/emails`.
 
 ## 4. Tech & structure
 
-- Start with `src/server.js` for the Node.js server, `src/routes/` for endpoints, and `src/db.js` for SQLite setup.
-- Find browser routes in `public/js/main.js`, screens in `public/js/views/`, and styles in `public/css/app.css`.
-- Find demo tickets in the `samples` array in `src/seed.js` and additional local scenarios in `cases` in `src/seed-feature-lab.js`.
-- Seed scripts write to `data/deskora.db` by default. API tests in `test/api.test.js` use an in-memory database.
+- Use Node.js 22.5.0 or newer, ES modules, and built-in SQLite (`node:sqlite`, `DatabaseSync`).
+- `src/server.js` provides `createApp({ dbFile, limits })`, serves static assets, and handles browser-route fallback.
+- `src/config.js` reads `PORT`, `HOST`, `APP_URL`, `DATABASE_FILE`, `LOG_EMAILS`, and `NODE_ENV`.
+- `src/db.js` defines the schema for organizations, users, sessions, invites, tickets, messages, and reply templates.
+- SQLite writes to `data/deskora.db` by default, with local `-wal` and `-shm` files. Override the path with `DATABASE_FILE`.
+- `src/http.js` handles routing, JSON parsing, HTTP errors, security headers, static files, and in-memory rate limits.
+- `src/routes/` groups handlers in `auth.js`, `portal.js`, `tickets.js`, `admin.js`, and `api-v1.js`.
+- `src/auth.js`, `src/tickets.js`, `src/plans.js`, and `src/mailer.js` handle authentication, ticket logic, plan limits, and simulated mail.
+- Demo tickets live in `samples` in `src/seed.js`. The optional local `src/seed-feature-lab.js` holds additional scenarios in `cases`.
+- `public/index.html` loads the browser app. Find styles in `public/css/app.css`, shared helpers in `public/js/lib.js`, and routes in `public/js/main.js`.
+- Find screen implementations in `public/js/views/`, principally `public.js`, `portal.js`, `tickets.js`, and `settings.js`.
 
 ## 5. How to run & test
 
-- Use Node.js 22.5.0 or newer.
-- Run `npm run seed` to populate the demo workspace.
-- Run `npm run dev` for watch mode or `npm start` for a normal server start.
-- Run `npm test` for the API integration suite.
+- Run `npm run seed` to populate the Acme demo workspace.
+- Run `npm start` to serve the app at `http://127.0.0.1:3000` by default, or `npm run dev` for watch mode.
+- Run `npm test` for the API suite in `test/api.test.js`. It uses `node:test`, `node:assert/strict`, in-memory SQLite, and an ephemeral loopback port.
 
 ## 6. Team workflow
 
-- **Layan** owns customer communication.
-  - Let agents reply quickly and mark the ticket as answered when they reply.
-- **Ranim Al Yassin** owns frontend and customer flow.
-  - Show customers their ticket number on the confirmation page.
-- **Mariana** leads the team and directs API work.
-- Never work on `main`.
-- Create one branch per feature, as in `agents-use-saved-replies`.
-- Write focused commits with short imperative subjects.
-- Open a pull request, report test results, and merge the feature into `main` through the pull request.
+- **Layan** owns customer communication. Help agents reply quickly and mark the ticket as answered when they reply.
+- **Ranim Al Yassin** owns frontend and customer flow, including the confirmation page that shows the ticket number.
+- **Mariana** leads TriTokens and its API work, including the ticket status queue and priority filtering.
+- Never work on or force-push `main`. Use one branch per feature, such as `agents-use-saved-replies`.
+- Use a short, descriptive branch name such as `feat/<short-name>` or `fix/<short-name>`.
+- Keep commits small and focused. Use short imperative subjects.
+- Open a pull request against `main`, report passing tests, and get team review before merging.
 
 ## 7. Rules for the agent
 
-- Read the affected files and show a plan before writing code.
-- Limit edits to the requested feature and preserve unrelated work.
-- Never expose another workspace’s tickets or show private agent notes to customers.
-- Never commit credentials, personal data, or local databases.
+- Read the affected files and show a plan covering intended edits, behavior, and verification before writing code.
+- Clarify ambiguous requirements or user flows. Keep edits in scope and preserve unrelated work.
+- Use Node.js built-ins and vanilla browser ES modules and CSS. Never add third-party dependencies, frameworks, bundlers, or build tools.
+- Include `.js` on relative imports.
+- Scope workspace reads and writes by `org_id`, enforce role checks, and keep internal notes private.
+- Validate inputs with `src/validate.js` and throw `HttpError` with the appropriate status and optional `details`.
+- Preserve JSON content-type checks, rate limits, and static path-traversal guards.
+- Update English, Arabic, and Turkish strings in `public/js/i18n.js` when user-facing text changes.
+- Add or update `test/*.test.js` for API or behavior changes. Run the suite after the final edit and report the actual result.
+- Never commit credentials, personal data, or local databases. Keep `.DS_Store` out of commits unless explicitly requested.

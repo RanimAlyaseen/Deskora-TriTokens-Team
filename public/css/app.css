@@ -7,7 +7,7 @@
   --line: #e2d4d6;
   --bg: #fbf5ef;
   --card: #fffdf9;
-  --pink: #ffb2ce;
+  --pink: #f9a6c4;
   --sky: #a8d9fa;
   --radius: 14px;
   --shadow: 0 3px 10px rgba(65, 29, 44, .06);
@@ -342,7 +342,7 @@ td.subj a { color: var(--ink); font-weight: 600; }
 .hero-mock::before {
   content: ""; position: absolute; z-index: -1; inset: -1rem 4% -1rem 8%;
   border-radius: 48% 48% 5% 5%;
-  background: repeating-radial-gradient(ellipse at 50% 100%, #ffb2ce 0 15px, #cf6b86 16px 31px, #ea947d 32px 47px);
+  background: repeating-radial-gradient(ellipse at 50% 100%, var(--pink) 0 15px, #cf6b86 16px 31px, #ea947d 32px 47px);
   transform: rotate(7deg); pointer-events: none;
 }
 .mock-window { color: var(--ink); background: var(--card); transform: rotate(-2deg); box-shadow: 0 14px 32px #381c2738; }

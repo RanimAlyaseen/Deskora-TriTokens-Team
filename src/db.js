@@ -77,6 +77,14 @@ CREATE TABLE IF NOT EXISTS tickets (
 CREATE INDEX IF NOT EXISTS idx_tickets_org_status ON tickets(org_id, status);
 CREATE INDEX IF NOT EXISTS idx_tickets_org_updated ON tickets(org_id, updated_at);
 
+CREATE TABLE IF NOT EXISTS follow_ups (
+  ticket_id INTEGER NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  due_at TEXT NOT NULL,
+  PRIMARY KEY (ticket_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_follow_ups_user_due ON follow_ups(user_id, due_at);
+
 CREATE TABLE IF NOT EXISTS messages (
   id            INTEGER PRIMARY KEY,
   ticket_id     INTEGER NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
