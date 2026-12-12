@@ -6,11 +6,10 @@
 
 ## 2. Users & channels
 
-- Owners and admins register workspaces, configure portals, invite teammates, manage API access, and select plans.
-- Agents triage, prioritize, assign, answer, and resolve tickets. They can add private notes.
-- Customers use the help form without an account. A spam honeypot helps filter submissions.
-- Email notifications go to a simulated outbox. v0 has no live delivery or inbound email intake.
-- WhatsApp is planned for a future release.
+- The person who registers a workspace becomes its owner. Only the owner can change its plan. Owners and admins can configure the portal, invite agents and admins, manage API keys, and inspect the email outbox.
+- Agents use the shared inbox to create, prioritize, assign, and resolve tickets. They can reply to customers, add notes visible only to the team, and set personal follow-up reminders.
+- Customers submit the portal form without an account. A honeypot filters spam. A private ticket link lets customers track the conversation, reply until the ticket is closed, reopen a resolved ticket, and rate a resolved or closed ticket from 1 to 5 stars.
+- Tickets can also come from integrations using the workspace’s API keys. Email notifications go to a simulated outbox. Live email delivery, inbound email intake, and WhatsApp are unavailable in v0.
 
 ## 3. What exists now
 
