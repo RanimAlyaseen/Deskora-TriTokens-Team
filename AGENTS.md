@@ -63,3 +63,11 @@
 - Update English, Arabic, and Turkish strings in `public/js/i18n.js` when user-facing text changes.
 - Add or update `test/*.test.js` for API or behavior changes. Run the suite after the final edit and report the actual result.
 - Never commit credentials, personal data, or local databases. Keep `.DS_Store` out of commits unless explicitly requested.
+
+## 8. AI features
+
+| Feature | Built by | Branch | Status |
+| --- | --- | --- | --- |
+| AI Draft reply | Layan | `ai/layan-draft-reply` | Merged into `main` |
+| TODO | Ranim Al Yassin | TODO | TODO |
+| TODO | Mariana | TODO | TODO |
