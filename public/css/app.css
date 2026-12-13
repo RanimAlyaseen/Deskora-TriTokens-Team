@@ -104,6 +104,8 @@ input[type='radio'] { width: auto; display: inline; }
 .sentiment-happy { background: #dcfce7; border: 1px solid #bbf7d0; color: #15803d; }
 .sentiment-fallback { background: #f8fafc; border: 1px solid var(--line); color: var(--ink-2); }
 .sentiment-box { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
+.translate-box { background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; padding: 0.75rem 1rem; margin-bottom: 0.75rem; }
+.translate-meta { margin-bottom: 0.4rem; }
 .tag { display: inline-block; font-size: 0.72rem; font-weight: 600; background: #f1f5f9; color: var(--ink-2); padding: 0.1rem 0.5rem; border-radius: 6px; margin-inline-start: 0.35rem; }
 .tag-note { background: #fef3c7; color: #92400e; }
 .avatar { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: color-mix(in srgb, var(--brand) 15%, white);

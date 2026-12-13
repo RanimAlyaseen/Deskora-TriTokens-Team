@@ -3,6 +3,7 @@ import { requireUser } from '../auth.js';
 import { validate } from '../validate.js';
 import { generateDraft } from '../ai-draft.js';
 import { analyzeSentiment } from '../ai-sentiment.js';
+import { translateReplyToLanguage, translateTicketToEnglish } from '../ai-translate.js';
 import { sendEmail, portalTicketUrl } from '../mailer.js';
 import {
   PRIORITIES, STATUSES, addMessage, createTicket, getTicketByNumber, listMessages, queryTickets, ticketDto, updateTicket,
@@ -102,6 +103,21 @@ export function registerTicketRoutes(router) {
   router.post('/api/tickets/:number/ai-sentiment', requireUser, (ctx) => {
     const ticket = getTicketByNumber(ctx.db, ctx.user.orgId, ctx.params.number);
     return analyzeSentiment(ticket.subject, latestCustomerMessage(ctx.db, ticket));
+  });
+
+  router.post('/api/tickets/:number/ai-translate', requireUser, (ctx) => {
+    const ticket = getTicketByNumber(ctx.db, ctx.user.orgId, ctx.params.number);
+    const { direction = 'to-english' } = validate(ctx.body ?? {}, {
+      direction: { type: 'enum', values: ['to-english', 'to-customer'] },
+    });
+    if (direction === 'to-customer') {
+      const { text, targetLanguage } = validate(ctx.body ?? {}, {
+        text: { type: 'string', required: true, min: 1, max: 10000, label: 'Reply' },
+        targetLanguage: { type: 'string', required: true, min: 1, max: 80, label: 'Target language' },
+      });
+      return translateReplyToLanguage(text, targetLanguage);
+    }
+    return translateTicketToEnglish(ticket.subject, latestCustomerMessage(ctx.db, ticket));
   });
 
   router.patch('/api/tickets/:number', requireUser, (ctx) => {
