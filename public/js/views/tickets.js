@@ -230,6 +230,24 @@ export async function ticketPage({ app, params }) {
   let mode = 'reply';
   let sentimentState = { status: 'loading', sentiment: null, reason: '', error: '' };
   let sentimentKey = '';
+  let translationState = { status: 'idle', detectedLanguage: '', translatedText: '', error: '' };
+
+  const renderTranslation = () => {
+    const slot = $('#translate-slot', content);
+    if (!slot) return;
+    if (translationState.status === 'idle') {
+      slot.innerHTML = '';
+    } else if (translationState.status === 'loading') {
+      mount(slot, html`<span class="badge sentiment-fallback">${tr("Translating…")}</span>`);
+    } else if (translationState.status === 'ready') {
+      mount(slot, html`<div class="translate-box">
+        <div class="translate-meta"><span class="badge sentiment-neutral">${tr("Detected: {0}", translationState.detectedLanguage)}</span></div>
+        ${text(translationState.translatedText)}
+      </div>`);
+    } else {
+      mount(slot, html`<span class="badge sentiment-fallback">${tr(translationState.error)}</span>`);
+    }
+  };
 
   const renderSentiment = () => {
     const slot = $('#sentiment-slot', content);
@@ -251,6 +269,7 @@ export async function ticketPage({ app, params }) {
     sentimentKey = key;
     sentimentState = { status: 'loading', sentiment: null, reason: '', error: '' };
     renderSentiment();
+    renderTranslation();
     try {
       const res = await api('POST', `/api/tickets/${data.ticket.number}/ai-sentiment`, {});
       if (sentimentKey !== key) return;
@@ -265,6 +284,7 @@ export async function ticketPage({ app, params }) {
       };
     }
     renderSentiment();
+    renderTranslation();
   };
 
   const draw = () => {
@@ -279,7 +299,11 @@ export async function ticketPage({ app, params }) {
             <div class="ticket-head">${statusBadge(t.status)} ${priorityBadge(t.priority)}
               ${t.category ? html`<span class="tag">${categoryLabel(t.category)}</span>` : ''}<span class="muted small">${tr("via {0}", tr(t.source))}</span></div>
             <h2 class="ticket-subject">${t.subject}</h2>
-            <div id="sentiment-slot" class="sentiment-box"></div>
+            <div class="sentiment-box">
+              <div id="sentiment-slot" class="sentiment-box"></div>
+              <button type="button" id="translate-ticket" class="btn btn-ghost btn-sm">${tr("Translate to English")}</button>
+            </div>
+            <div id="translate-slot"></div>
             <div class="msg msg-theirs original-msg">
               <div class="msg-meta"><span class="avatar sm">${initials(t.name || t.email)}</span><b>${t.name || t.email}</b>
                 <time title="${fmtDate(t.createdAt)}">${timeAgo(t.createdAt)}</time></div>
@@ -298,6 +322,7 @@ export async function ticketPage({ app, params }) {
               <span class="muted small">${mode === 'note' ? tr("🔒 Not visible to the customer") : tr("✉ Emailed to {0}", t.email)}</span>
               <div class="row-end">
                 ${mode === 'reply' ? html`<button type="button" id="ai-draft" class="btn btn-ghost">${tr("AI Draft")}</button>
+                  <button type="button" id="ai-translate-reply" class="btn btn-ghost">${tr("Translate reply")}</button>
                   <select name="status" title="${tr("Set status after sending")}">
                   <option value="">${tr("Keep status ({0})", cap(t.status))}</option>
                   ${STATUSES.map((s) => html`<option value="${s}" ${s === 'pending' && t.status === 'open' ? 'selected' : ''}>${tr("Send & set {0}", cap(s))}</option>`)}
@@ -364,6 +389,70 @@ export async function ticketPage({ app, params }) {
         draftButton.textContent = tr('AI Draft');
       }
     });
+    const translateTicketBtn = $('#translate-ticket', content);
+    const runTicketTranslation = async () => {
+      translationState = { ...translationState, status: 'loading', error: '' };
+      renderTranslation();
+      if (translateTicketBtn) translateTicketBtn.disabled = true;
+      try {
+        const res = await api('POST', `/api/tickets/${t.number}/ai-translate`, { direction: 'to-english' });
+        translationState = { status: 'ready', detectedLanguage: res.detectedLanguage, translatedText: res.translatedText, error: '' };
+        return res;
+      } catch (err) {
+        translationState = {
+          ...translationState,
+          status: 'error',
+          error: err.status === 504 ? 'Translation timed out' : 'Translation unavailable',
+        };
+        throw err;
+      } finally {
+        if (translateTicketBtn?.isConnected) translateTicketBtn.disabled = false;
+        renderTranslation();
+      }
+    };
+    translateTicketBtn?.addEventListener('click', () => { runTicketTranslation().catch(() => {}); });
+
+    const translateReplyBtn = $('#ai-translate-reply', content);
+    translateReplyBtn?.addEventListener('click', async () => {
+      const editor = $('#composer textarea', content);
+      const before = editor.value;
+      if (!before.trim()) {
+        toast(tr('Write a message first'), 'error');
+        editor.focus();
+        return;
+      }
+      translateReplyBtn.disabled = true;
+      translateReplyBtn.textContent = tr('Translating…');
+      try {
+        let targetLanguage = translationState.detectedLanguage;
+        if (!targetLanguage) {
+          const detected = await runTicketTranslation();
+          targetLanguage = detected.detectedLanguage;
+        }
+        const { translatedText } = await api('POST', `/api/tickets/${t.number}/ai-translate`, {
+          direction: 'to-customer',
+          text: before,
+          targetLanguage,
+        });
+        if (!editor.isConnected) return;
+        if (editor.value !== before) {
+          toast(tr('Your reply was kept. Try translating again when ready.'));
+          return;
+        }
+        editor.value = translatedText;
+        editor.focus();
+      } catch (err) {
+        if (editor.isConnected) {
+          toast(err.status === 504 ? 'AI Translation took too long. Try again later.'
+            : 'AI Translation is unavailable. Try again later.', 'error');
+        }
+      } finally {
+        if (translateReplyBtn.isConnected) {
+          translateReplyBtn.disabled = false;
+          translateReplyBtn.textContent = tr('Translate reply');
+        }
+      }
+    });
     showReminderForm($('#my-reminder', content), t.number, data.followUpAt, value => { data.followUpAt = value; });
 
     $$('.composer-tabs [data-mode]', content).forEach((b) => b.addEventListener('click', () => { mode = b.dataset.mode; draw(); $('#composer textarea').focus(); }));
@@ -389,6 +478,7 @@ export async function ticketPage({ app, params }) {
       toast('Assigned to you');
     });
     renderSentiment();
+    renderTranslation();
   };
   draw();
   loadSentiment();

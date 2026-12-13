@@ -218,6 +218,96 @@ test('AI Sentiment classifies customer sentiment, excludes internal notes, and h
   assert.equal(prompts.length, calls);
 });
 
+test('AI Translate translates tickets and replies in structured JSON without auto-sending', async (t) => {
+  const previousKey = process.env.GEMINI_API_KEY;
+  t.after(() => {
+    if (previousKey === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = previousKey;
+  });
+  process.env.GEMINI_API_KEY = 'test-only';
+  const realFetch = globalThis.fetch;
+  const prompts = [];
+  let providerResponse = Response.json({
+    candidates: [{
+      finishReason: 'STOP',
+      content: { parts: [{ text: JSON.stringify({ detectedLanguage: 'Spanish', translatedText: 'My order has not arrived yet.' }) }] },
+    }],
+  });
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url.startsWith(base + '/')) return realFetch(url, options);
+    assert.equal(new URL(url).hostname, 'generativelanguage.googleapis.com');
+    assert.equal(options.headers['x-goog-api-key'], 'test-only');
+    options.signal.throwIfAborted();
+    const request = JSON.parse(options.body);
+    assert.equal(request.generationConfig.responseMimeType, 'application/json');
+    prompts.push(JSON.parse(request.contents[0].parts[0].text));
+    return providerResponse.clone();
+  });
+
+  const path = `/api/tickets/${ticketNumber}/ai-translate`;
+  const other = client();
+  const signup = await other('POST', '/api/auth/signup', { orgName: 'Translate other', name: 'Leo', email: 'leo@translate.test', password: 'test-password' });
+  assert.equal((await other('POST', path, {})).status, 404);
+  assert.equal((await customer('POST', path, {})).status, 401);
+  assert.equal(prompts.length, 0);
+
+  const before = await owner('GET', `/api/tickets/${ticketNumber}`);
+  const outboxBefore = db.prepare('SELECT COUNT(*) AS n FROM outbox').get().n;
+  const toEnglish = await owner('POST', path, { direction: 'to-english' });
+  assert.deepEqual(toEnglish, {
+    status: 200,
+    body: { detectedLanguage: 'Spanish', translatedText: 'My order has not arrived yet.' },
+  });
+  assert.deepEqual(prompts[0], { subject: before.body.ticket.subject, message: before.body.ticket.description });
+  assert.deepEqual(await owner('GET', `/api/tickets/${ticketNumber}`), before);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM outbox').get().n, outboxBefore);
+
+  assert.equal((await owner('POST', path, { direction: 'to-customer', text: '', targetLanguage: 'Spanish' })).status, 400);
+  assert.equal((await owner('POST', path, { direction: 'to-customer', text: 'Hello', targetLanguage: '' })).status, 400);
+
+  providerResponse = Response.json({
+    candidates: [{
+      finishReason: 'STOP',
+      content: { parts: [{ text: JSON.stringify({ detectedLanguage: 'Spanish', translatedText: 'Estamos revisando tu pedido ahora.' }) }] },
+    }],
+  });
+  const toCustomer = await owner('POST', path, {
+    direction: 'to-customer',
+    text: 'We are checking your order now.',
+    targetLanguage: 'Spanish',
+  });
+  assert.deepEqual(toCustomer, {
+    status: 200,
+    body: { detectedLanguage: 'Spanish', translatedText: 'Estamos revisando tu pedido ahora.' },
+  });
+  assert.deepEqual(prompts[1], { text: 'We are checking your order now.', targetLanguage: 'Spanish' });
+  assert.deepEqual(await owner('GET', `/api/tickets/${ticketNumber}`), before);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM outbox').get().n, outboxBefore);
+
+  // Exclude internal notes when translating incoming customer messages.
+  const portal = `/api/portal/${signup.body.org.slug}/tickets`;
+  const extra = await customer('POST', portal, {
+    email: 'es@example.test', subject: 'Ayuda', description: 'No puedo entrar.',
+  });
+  await other('POST', `/api/tickets/${extra.body.ticket.number}/messages`, { body: 'Internal team note', internal: true });
+  assert.equal((await other('POST', `/api/tickets/${extra.body.ticket.number}/ai-translate`, {})).status, 200);
+  assert.deepEqual(prompts.at(-1), { subject: 'Ayuda', message: 'No puedo entrar.' });
+
+  providerResponse = Response.json({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'not-json' }] } }] });
+  assert.equal((await owner('POST', path, {})).status, 503);
+
+  providerResponse = new Response('rate limited', { status: 429 });
+  assert.equal((await owner('POST', path, {})).status, 503);
+
+  t.mock.method(AbortSignal, 'timeout', () => AbortSignal.abort());
+  assert.equal((await owner('POST', path, {})).status, 504);
+
+  const calls = prompts.length;
+  process.env.GEMINI_API_KEY = '';
+  assert.equal((await owner('POST', path, {})).status, 503);
+  assert.equal(prompts.length, calls);
+});
+
 test('unauthenticated users cannot read the agent queue', async () => {
   assert.equal((await customer('GET', '/api/tickets')).status, 401);
 });
