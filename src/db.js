@@ -81,6 +81,7 @@ CREATE TABLE IF NOT EXISTS follow_ups (
   ticket_id INTEGER NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   due_at TEXT NOT NULL,
+  notified_at TEXT,
   PRIMARY KEY (ticket_id, user_id)
 );
 CREATE INDEX IF NOT EXISTS idx_follow_ups_user_due ON follow_ups(user_id, due_at);
@@ -122,6 +123,10 @@ export function openDb(file) {
   const db = new DatabaseSync(file);
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
   db.exec(SCHEMA);
+  const cols = db.prepare('PRAGMA table_info(follow_ups)').all();
+  if (!cols.some((c) => c.name === 'notified_at')) {
+    db.exec('ALTER TABLE follow_ups ADD COLUMN notified_at TEXT');
+  }
   return db;
 }
 

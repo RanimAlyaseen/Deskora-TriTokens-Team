@@ -47,8 +47,8 @@ export function registerTicketRoutes(router) {
     const dueAt = ctx.body?.dueAt;
     const date = typeof dueAt === 'string' ? new Date(dueAt) : new Date(NaN);
     if (!Number.isFinite(date.getTime()) || date.toISOString() !== dueAt) throw badRequest('Choose a valid date and time.');
-    ctx.db.prepare(`INSERT INTO follow_ups (ticket_id, user_id, due_at) VALUES (?, ?, ?)
-      ON CONFLICT(ticket_id, user_id) DO UPDATE SET due_at = excluded.due_at`).run(t.id, ctx.user.id, dueAt);
+    ctx.db.prepare(`INSERT INTO follow_ups (ticket_id, user_id, due_at, notified_at) VALUES (?, ?, ?, NULL)
+      ON CONFLICT(ticket_id, user_id) DO UPDATE SET due_at = excluded.due_at, notified_at = NULL`).run(t.id, ctx.user.id, dueAt);
     return { dueAt };
   });
 

@@ -10,8 +10,10 @@ import { registerPortalRoutes } from './routes/portal.js';
 import { registerTicketRoutes } from './routes/tickets.js';
 import { registerAdminRoutes } from './routes/admin.js';
 import { registerApiV1Routes } from './routes/api-v1.js';
+import { registerCopilotRoutes } from './routes/copilot.js';
+import { processDueReminders } from './reminders.js';
 
-export function createApp({ dbFile = config.dbFile, limits = {} } = {}) {
+export function createApp({ dbFile = config.dbFile, limits = {}, copilotGenerate } = {}) {
   const db = openDb(dbFile);
   const limiters = {
     auth: rateLimiter({ windowMs: 15 * 60_000, max: limits.auth ?? 30 }),
@@ -25,6 +27,7 @@ export function createApp({ dbFile = config.dbFile, limits = {} } = {}) {
   registerTicketRoutes(router);
   registerAdminRoutes(router);
   registerApiV1Routes(router);
+  registerCopilotRoutes(router, { generate: copilotGenerate });
 
   const server = http.createServer(async (req, res) => {
     securityHeaders(res);
@@ -71,6 +74,12 @@ export function createApp({ dbFile = config.dbFile, limits = {} } = {}) {
       if (process.env.LOG_REQUESTS === '1') console.log(`${req.method} ${pathname} ${res.statusCode} ${Date.now() - started}ms`);
     }
   });
+
+  const reminderTimer = setInterval(() => {
+    try { processDueReminders(db); } catch (err) { console.error(err); }
+  }, 30_000);
+  reminderTimer.unref();
+  server.on('close', () => clearInterval(reminderTimer));
 
   return { server, db };
 }

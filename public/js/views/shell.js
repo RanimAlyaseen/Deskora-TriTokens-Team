@@ -1,5 +1,6 @@
 import { tr } from '../i18n.js';
 import { html, mount, $, api, navigate, session, setSession, loadSession, initials, cap } from '../lib.js';
+import { mountCopilot, unmountCopilot } from './copilot.js';
 
 const NAV = [
   ['/app', 'Overview', '◧'],
@@ -17,6 +18,7 @@ export const isAdmin = () => RANK[session.user?.role] >= 2;
 export async function appShell(app, active, title) {
   if (!session.loaded) await loadSession();
   if (!session.user) {
+    unmountCopilot();
     navigate(`/login?next=${encodeURIComponent(location.pathname + location.search)}`, { replace: true });
     return null;
   }
@@ -50,10 +52,12 @@ export async function appShell(app, active, title) {
   </div>`);
   $('#logout').addEventListener('click', async () => {
     await api('POST', '/api/auth/logout');
+    unmountCopilot();
     setSession(null);
     navigate('/login');
   });
   $('#menu').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
+  mountCopilot();
   return $('#content');
 }
 
