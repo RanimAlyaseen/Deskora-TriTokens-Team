@@ -228,6 +228,44 @@ export async function ticketPage({ app, params }) {
   }
   const team = await getTeam();
   let mode = 'reply';
+  let sentimentState = { status: 'loading', sentiment: null, reason: '', error: '' };
+  let sentimentKey = '';
+
+  const renderSentiment = () => {
+    const slot = $('#sentiment-slot', content);
+    if (!slot) return;
+    if (sentimentState.status === 'loading') {
+      mount(slot, html`<span class="badge sentiment-fallback">${tr("Analyzing sentiment…")}</span>`);
+    } else if (sentimentState.status === 'ready') {
+      const cls = `sentiment-${sentimentState.sentiment.toLowerCase()}`;
+      mount(slot, html`<span class="badge ${cls}">${tr(sentimentState.sentiment)}</span>
+        <span class="muted small">${sentimentState.reason}</span>`);
+    } else {
+      mount(slot, html`<span class="badge sentiment-fallback">${tr(sentimentState.error)}</span>`);
+    }
+  };
+
+  const loadSentiment = async () => {
+    const key = `${data.ticket.number}:${data.messages.filter((m) => m.authorType === 'customer' && !m.internal).length}`;
+    if (key === sentimentKey) return;
+    sentimentKey = key;
+    sentimentState = { status: 'loading', sentiment: null, reason: '', error: '' };
+    renderSentiment();
+    try {
+      const res = await api('POST', `/api/tickets/${data.ticket.number}/ai-sentiment`, {});
+      if (sentimentKey !== key) return;
+      sentimentState = { status: 'ready', sentiment: res.sentiment, reason: res.reason, error: '' };
+    } catch (err) {
+      if (sentimentKey !== key) return;
+      sentimentState = {
+        status: 'error',
+        sentiment: null,
+        reason: '',
+        error: err.status === 504 ? 'Sentiment timed out' : 'Sentiment unavailable',
+      };
+    }
+    renderSentiment();
+  };
 
   const draw = () => {
     const t = data.ticket;
@@ -241,6 +279,7 @@ export async function ticketPage({ app, params }) {
             <div class="ticket-head">${statusBadge(t.status)} ${priorityBadge(t.priority)}
               ${t.category ? html`<span class="tag">${categoryLabel(t.category)}</span>` : ''}<span class="muted small">${tr("via {0}", tr(t.source))}</span></div>
             <h2 class="ticket-subject">${t.subject}</h2>
+            <div id="sentiment-slot" class="sentiment-box"></div>
             <div class="msg msg-theirs original-msg">
               <div class="msg-meta"><span class="avatar sm">${initials(t.name || t.email)}</span><b>${t.name || t.email}</b>
                 <time title="${fmtDate(t.createdAt)}">${timeAgo(t.createdAt)}</time></div>
@@ -349,14 +388,20 @@ export async function ticketPage({ app, params }) {
       draw();
       toast('Assigned to you');
     });
+    renderSentiment();
   };
   draw();
+  loadSentiment();
 
   const timer = setInterval(async () => {
     if (document.hidden || $('#composer textarea')?.value || $('#my-reminder')?.contains(document.activeElement)) return;
     try {
       const fresh = await api('GET', `/api/tickets/${data.ticket.number}`);
-      if (fresh.messages.length !== data.messages.length || fresh.ticket.updatedAt !== data.ticket.updatedAt) { data = fresh; draw(); }
+      if (fresh.messages.length !== data.messages.length || fresh.ticket.updatedAt !== data.ticket.updatedAt) {
+        data = fresh;
+        draw();
+        loadSentiment();
+      }
     } catch { /* ignore */ }
   }, 15000);
   onLeave(() => clearInterval(timer));

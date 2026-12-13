@@ -227,6 +227,6 @@ export function applyBrand(el, color) {
   el.style.setProperty('--brand', color);
 }
 
-export function setTitle(t) {
-  document.title = t ? `${tr(t)} · Deskora` : tr('Deskora — Customer support help desk');
+export function setTitle() {
+  document.title = 'Deskora';
 }

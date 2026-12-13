@@ -2,12 +2,19 @@ import { badRequest } from '../http.js';
 import { requireUser } from '../auth.js';
 import { validate } from '../validate.js';
 import { generateDraft } from '../ai-draft.js';
+import { analyzeSentiment } from '../ai-sentiment.js';
 import { sendEmail, portalTicketUrl } from '../mailer.js';
 import {
   PRIORITIES, STATUSES, addMessage, createTicket, getTicketByNumber, listMessages, queryTickets, ticketDto, updateTicket,
 } from '../tickets.js';
 
 const getOrg = (ctx) => ctx.db.prepare('SELECT * FROM organizations WHERE id = ?').get(ctx.user.orgId);
+
+function latestCustomerMessage(db, ticket) {
+  const latest = db.prepare(`SELECT body FROM messages
+    WHERE ticket_id = ? AND author_type = 'customer' AND internal = 0 ORDER BY id DESC LIMIT 1`).get(ticket.id);
+  return latest?.body ?? ticket.description;
+}
 
 function ticketDetail(ctx, number) {
   const t = getTicketByNumber(ctx.db, ctx.user.orgId, number);
@@ -89,9 +96,12 @@ export function registerTicketRoutes(router) {
 
   router.post('/api/tickets/:number/ai-draft', requireUser, (ctx) => {
     const ticket = getTicketByNumber(ctx.db, ctx.user.orgId, ctx.params.number);
-    const latest = ctx.db.prepare(`SELECT body FROM messages
-      WHERE ticket_id = ? AND author_type = 'customer' AND internal = 0 ORDER BY id DESC LIMIT 1`).get(ticket.id);
-    return generateDraft(ticket.subject, latest?.body ?? ticket.description);
+    return generateDraft(ticket.subject, latestCustomerMessage(ctx.db, ticket));
+  });
+
+  router.post('/api/tickets/:number/ai-sentiment', requireUser, (ctx) => {
+    const ticket = getTicketByNumber(ctx.db, ctx.user.orgId, ctx.params.number);
+    return analyzeSentiment(ticket.subject, latestCustomerMessage(ctx.db, ticket));
   });
 
   router.patch('/api/tickets/:number', requireUser, (ctx) => {
