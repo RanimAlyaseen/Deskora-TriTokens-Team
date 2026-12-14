@@ -32,11 +32,11 @@ export async function overviewPage({ app, query }) {
   mount(content, html`
     ${query.get('welcome') || activeTotal + stats.byStatus.resolved + stats.byStatus.closed === 0 ? html`
       <div class="welcome card">
-        <h2>${tr("🎉 Your help desk is live")}</h2>
+        <h2>${tr("?? Your help desk is live")}</h2>
         <p>${tr("Share your customer portal so people can submit tickets with their email, subject and description:")}</p>
         <div class="copy-row"><input readonly value="${portalUrl}" id="portal-url" /><button class="btn" id="copy-portal">${tr("Copy")}</button>
           <a class="btn btn-ghost" href="/portal/${session.org.slug}" target="_blank" rel="noopener">${tr("Open portal")}</a></div>
-        <p class="muted small">${tr("Next:")} <a href="/app/settings">${tr("brand your portal")}</a> · <a href="/app/team">${tr("invite teammates")}</a></p>
+        <p class="muted small">${tr("Next:")} <a href="/app/settings">${tr("brand your portal")}</a> � <a href="/app/team">${tr("invite teammates")}</a></p>
       </div>` : ''}
     <section class="card" id="due-follow-ups"><h3>${tr('Follow-ups due')}</h3><div></div></section>
     <div class="stat-grid">
@@ -45,7 +45,7 @@ export async function overviewPage({ app, query }) {
       <a class="stat" href="/app/tickets?status=active&assignee=unassigned"><span>${tr("Unassigned")}</span><b>${stats.unassigned}</b></a>
       <a class="stat" href="/app/tickets?status=active&assignee=me"><span>${tr("Assigned to me")}</span><b>${stats.mine}</b></a>
       <div class="stat"><span>${tr("Avg. first response (7d)")}</span><b>${fmtMinutes(stats.avgFirstResponseMinutes)}</b></div>
-      <div class="stat"><span>${tr("Customer satisfaction")}</span><b>${stats.csat.average ? `${stats.csat.average} ★` : '—'}</b><small>${tr("{0} ratings", stats.csat.count)}</small></div>
+      <div class="stat"><span>${tr("Customer satisfaction")}</span><b>${stats.csat.average ? `${stats.csat.average} ?` : '-'}</b><small>${tr("{0} ratings", stats.csat.count)}</small></div>
     </div>
     <div class="grid-2-1">
       <div class="card">
@@ -66,8 +66,8 @@ export async function overviewPage({ app, query }) {
       </div>
     </div>
     <div class="card">
-      <div class="card-head"><h3>${tr("Needs attention")}</h3><a href="/app/tickets?status=active&sort=priority">${tr("View queue →")}</a></div>
-      ${recent.tickets.length ? ticketTable(recent.tickets, { compact: true }) : html`<p class="muted">${tr("Inbox zero. Nice work! 🎉")}</p>`}
+      <div class="card-head"><h3>${tr("Needs attention")}</h3><a href="/app/tickets?status=active&sort=priority">${tr("View queue ")}</a></div>
+      ${recent.tickets.length ? ticketTable(recent.tickets, { compact: true }) : html`<p class="muted">${tr("Inbox zero. Nice work! ??")}</p>`}
     </div>`);
   $$('.bar', content).forEach((b) => b.style.setProperty('height', `${Math.max(Number(b.dataset.h), 2)}%`));
   $('#copy-portal')?.addEventListener('click', async () => {
@@ -86,7 +86,7 @@ function ticketTable(tickets, { compact = false } = {}) {
       <td class="subj"><a href="/app/tickets/${t.number}">${t.subject}</a>
         ${t.category ? html`<span class="tag">${categoryLabel(t.category)}</span>` : ''}
         ${compact ? html`<div class="muted small">${t.name || t.email}</div>` : ''}</td>
-      ${compact ? '' : html`<td><div>${t.name || '—'}</div><div class="muted small">${t.email}</div></td>`}
+      ${compact ? '' : html`<td><div>${t.name || '-'}</div><div class="muted small">${t.email}</div></td>`}
       <td>${statusBadge(t.status)}</td>
       <td>${priorityBadge(t.priority)}</td>
       <td>${t.assignee ? html`<span class="avatar sm" title="${t.assignee.name}">${initials(t.assignee.name)}</span> ${t.assignee.name}` : html`<span class="muted">${tr("Unassigned")}</span>`}</td>
@@ -135,7 +135,7 @@ export async function ticketsPage({ app, query }) {
   mount(content, html`
     <div class="tabs">${tabs.map(([v, label, n]) => html`<a href="${link({ status: v })}" class="${f.status === v ? 'active' : ''}">${tr(label)}<span class="count">${n}</span></a>`)}</div>
     <form class="filters" id="filters">
-      <input type="search" name="q" value="${f.q}" placeholder="${tr("Search subject, email or #number…")}" />
+      <input type="search" name="q" value="${f.q}" placeholder="${tr("Search subject, email or #number.")}" />
       <select name="priority"><option value="">${tr("Any priority")}</option>
         ${PRIORITIES.map((p) => html`<option value="${p}" ${f.priority === p ? 'selected' : ''}>${cap(p)}</option>`)}</select>
       <select name="assignee"><option value="">${tr("Anyone")}</option>
@@ -153,9 +153,9 @@ export async function ticketsPage({ app, query }) {
         ${f.q || f.priority || f.assignee || f.category ? html`<a href="/app/tickets?status=${f.status}" class="btn btn-ghost btn-sm">${tr("Clear filters")}</a>` : ''}</div>`}
     </div>
     ${pages > 1 ? html`<div class="pager">
-      ${f.page > 1 ? html`<a class="btn btn-ghost btn-sm" href="${link({ page: f.page - 1 })}">${tr("← Prev")}</a>` : ''}
-      <span class="muted">${tr("Page {0} of {1} · {2} tickets", f.page, pages, data.total)}</span>
-      ${f.page < pages ? html`<a class="btn btn-ghost btn-sm" href="${link({ page: f.page + 1 })}">${tr("Next →")}</a>` : ''}
+      ${f.page > 1 ? html`<a class="btn btn-ghost btn-sm" href="${link({ page: f.page - 1 })}">${tr(" Prev")}</a>` : ''}
+      <span class="muted">${tr("Page {0} of {1} � {2} tickets", f.page, pages, data.total)}</span>
+      ${f.page < pages ? html`<a class="btn btn-ghost btn-sm" href="${link({ page: f.page + 1 })}">${tr("Next ")}</a>` : ''}
     </div>` : html`<p class="muted small center">${tr(data.total === 1 ? "{0} ticket" : "{0} tickets", data.total)}</p>`}`);
 
   bindRowLinks(content);
@@ -231,6 +231,19 @@ export async function ticketPage({ app, params }) {
   let sentimentState = { status: 'loading', sentiment: null, reason: '', error: '' };
   let sentimentKey = '';
   let translationState = { status: 'idle', detectedLanguage: '', translatedText: '', error: '' };
+  let summaryState = { status: 'idle', summary: '', nextStep: '', error: '' };
+
+  const renderSummary = () => {
+    const slot = $('#summary-slot', content);
+    if (!slot) return;
+    if (summaryState.status === 'idle') slot.innerHTML = '';
+    else if (summaryState.status === 'loading') mount(slot, html`<p class="muted small">${tr('Summarizing.')}</p>`);
+    else if (summaryState.status === 'ready') mount(slot, html`<div class="translate-box">
+      <strong>${tr('Summary')}</strong><p>${summaryState.summary}</p>
+      <strong>${tr('Suggested next step')}</strong><p>${summaryState.nextStep}</p>
+    </div>`);
+    else mount(slot, html`<p class="muted small">${tr('Summary unavailable. Read the ticket and try again.')}</p>`);
+  };
 
   const renderTranslation = () => {
     const slot = $('#translate-slot', content);
@@ -238,7 +251,7 @@ export async function ticketPage({ app, params }) {
     if (translationState.status === 'idle') {
       slot.innerHTML = '';
     } else if (translationState.status === 'loading') {
-      mount(slot, html`<span class="badge sentiment-fallback">${tr("Translating…")}</span>`);
+      mount(slot, html`<span class="badge sentiment-fallback">${tr("Translating.")}</span>`);
     } else if (translationState.status === 'ready') {
       mount(slot, html`<div class="translate-box">
         <div class="translate-meta"><span class="badge sentiment-neutral">${tr("Detected: {0}", translationState.detectedLanguage)}</span></div>
@@ -253,7 +266,7 @@ export async function ticketPage({ app, params }) {
     const slot = $('#sentiment-slot', content);
     if (!slot) return;
     if (sentimentState.status === 'loading') {
-      mount(slot, html`<span class="badge sentiment-fallback">${tr("Analyzing sentiment…")}</span>`);
+      mount(slot, html`<span class="badge sentiment-fallback">${tr("Analyzing sentiment.")}</span>`);
     } else if (sentimentState.status === 'ready') {
       const cls = `sentiment-${sentimentState.sentiment.toLowerCase()}`;
       mount(slot, html`<span class="badge ${cls}">${tr(sentimentState.sentiment)}</span>
@@ -292,13 +305,15 @@ export async function ticketPage({ app, params }) {
     setTitle(`#${t.number} ${t.subject}`);
     const draft = $('#composer textarea')?.value || '';
     mount(content, html`
-      <a href="/app/tickets" class="back">${tr("← All tickets")}</a>
+      <a href="/app/tickets" class="back">${tr(" All tickets")}</a>
       <div class="ticket-layout">
         <section class="stack">
           <div class="card">
             <div class="ticket-head">${statusBadge(t.status)} ${priorityBadge(t.priority)}
               ${t.category ? html`<span class="tag">${categoryLabel(t.category)}</span>` : ''}<span class="muted small">${tr("via {0}", tr(t.source))}</span></div>
             <h2 class="ticket-subject">${t.subject}</h2>
+            <div class="row-end"><button type="button" id="ai-summary" class="btn btn-ghost btn-sm">${tr('Summarize ticket')}</button></div>
+            <div id="summary-slot"></div>
             <div class="sentiment-box">
               <div id="sentiment-slot" class="sentiment-box"></div>
               <button type="button" id="translate-ticket" class="btn btn-ghost btn-sm">${tr("Translate to English")}</button>
@@ -317,9 +332,9 @@ export async function ticketPage({ app, params }) {
               <button type="button" data-mode="note" class="${mode === 'note' ? 'active' : ''}">${tr("Internal note")}</button>
             </div>
             <textarea name="body" rows="5" required maxlength="10000"
-              placeholder="${mode === 'note' ? tr("Only your team can see internal notes…") : tr("Write your reply to {0}…", t.name || t.email)}"></textarea>
+              placeholder="${mode === 'note' ? tr("Only your team can see internal notes.") : tr("Write your reply to {0}.", t.name || t.email)}"></textarea>
             <div class="composer-actions">
-              <span class="muted small">${mode === 'note' ? tr("🔒 Not visible to the customer") : tr("✉ Emailed to {0}", t.email)}</span>
+              <span class="muted small">${mode === 'note' ? tr("?? Not visible to the customer") : tr("? Emailed to {0}", t.email)}</span>
               <div class="row-end">
                 ${mode === 'reply' ? html`<button type="button" id="ai-draft" class="btn btn-ghost">${tr("AI Draft")}</button>
                   <button type="button" id="ai-translate-reply" class="btn btn-ghost">${tr("Translate reply")}</button>
@@ -348,10 +363,10 @@ export async function ticketPage({ app, params }) {
           </div>
           <div class="card">
             <h3>${tr("Customer")}</h3>
-            <p><b>${t.name || '—'}</b><br /><a href="mailto:${t.email}">${t.email}</a></p>
+            <p><b>${t.name || '-'}</b><br /><a href="mailto:${t.email}">${t.email}</a></p>
             ${data.customerHistory.length ? html`<h4>${tr("Other requests")}</h4><ul class="link-list">
               ${data.customerHistory.map((h) => html`<li><a href="/app/tickets/${h.number}"><b>#${h.number}</b> ${h.subject} ${statusBadge(h.status)}</a></li>`)}</ul>` : ''}
-            <a class="small" href="${data.customerUrl}" target="_blank" rel="noopener">${tr("↗ View as customer")}</a>
+            <a class="small" href="${data.customerUrl}" target="_blank" rel="noopener">${tr("? View as customer")}</a>
           </div>
           <div class="card">
             <h3>${tr("Details")}</h3>
@@ -359,19 +374,35 @@ export async function ticketPage({ app, params }) {
               <dt>${tr("Created")}</dt><dd>${fmtDate(t.createdAt)}</dd>
               <dt>${tr("First response")}</dt><dd>${t.firstResponseAt ? fmtDate(t.firstResponseAt) : html`<span class="muted">${tr("Awaiting reply")}</span>`}</dd>
               <dt>${tr("Resolved")}</dt><dd>${fmtDate(t.resolvedAt)}</dd>
-              <dt>${tr("Rating")}</dt><dd>${t.rating ? html`<span class="stars-static">${'★'.repeat(t.rating)}${'☆'.repeat(5 - t.rating)}</span>` : '—'}</dd>
+              <dt>${tr("Rating")}</dt><dd>${t.rating ? html`<span class="stars-static">${'?'.repeat(t.rating)}${'?'.repeat(5 - t.rating)}</span>` : '-'}</dd>
             </dl>
             ${t.ratingComment ? html`<blockquote>${t.ratingComment}</blockquote>` : ''}
           </div>
         </aside>
       </div>`);
     if (draft) $('#composer textarea').value = draft;
+    renderSummary();
+    $('#ai-summary', content).addEventListener('click', async (event) => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      summaryState = { status: 'loading', summary: '', nextStep: '', error: '' };
+      renderSummary();
+      try {
+        const { summary, nextStep } = await api('POST', `/api/tickets/${t.number}/ai-summary`, {});
+        summaryState = { status: 'ready', summary, nextStep, error: '' };
+      } catch (err) {
+        summaryState = { status: 'error', summary: '', nextStep: '', error: err.message };
+      } finally {
+        if (button.isConnected) button.disabled = false;
+        renderSummary();
+      }
+    });
     const draftButton = $('#ai-draft', content);
     draftButton?.addEventListener('click', async () => {
       const editor = $('#composer textarea', content);
       const before = editor.value;
       draftButton.disabled = true;
-      draftButton.textContent = tr('Drafting…');
+      draftButton.textContent = tr('Drafting.');
       try {
         const { reply } = await api('POST', `/api/tickets/${t.number}/ai-draft`, {});
         if (!editor.isConnected) return;
@@ -422,7 +453,7 @@ export async function ticketPage({ app, params }) {
         return;
       }
       translateReplyBtn.disabled = true;
-      translateReplyBtn.textContent = tr('Translating…');
+      translateReplyBtn.textContent = tr('Translating.');
       try {
         let targetLanguage = translationState.detectedLanguage;
         if (!targetLanguage) {
@@ -496,3 +527,4 @@ export async function ticketPage({ app, params }) {
   }, 15000);
   onLeave(() => clearInterval(timer));
 }
+
