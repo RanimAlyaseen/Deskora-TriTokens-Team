@@ -15,7 +15,7 @@ The new agent chat answered all three questions correctly using AGENTS.md.
 
 Task 2 · TriTokens
 Repo: https://github.com/RanimAlyaseen/Deskora-TriTokens-Team
-Ranim: Ticket summary and suggested next step · branch ai/ranim-ticket-summary · PR https://github.com/RanimAlyaseen/Deskora-TriTokens-Team/pull/19
+Ranim: Ticket summary and suggested next step · branch ai/ranim-ticket-summary · PR https://github.com/RanimAlyaseen/Deskora-TriTokens-Team/pull/19 · merged
 Layan: Draft reply · branch ai/layan-draft-reply · PR https://github.com/RanimAlyaseen/Deskora-TriTokens-Team/pull/14 · merged
 Mariana: Sentiment · branch ai/mariana-sentiment · PR https://github.com/RanimAlyaseen/Deskora-TriTokens-Team/pull/16 · merged
 Mariana also added translation (PR #17) and the Admin & Agent Copilot (PR #18).
