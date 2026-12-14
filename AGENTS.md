@@ -41,7 +41,7 @@
 - Run `npm run seed` to populate the Acme demo workspace.
 - Run `npm start` to serve the app at `http://127.0.0.1:3000` by default, or `npm run dev` for watch mode.
 - Run `npm test` for the API suite in `test/api.test.js`. It uses `node:test`, `node:assert/strict`, in-memory SQLite, and an ephemeral loopback port.
-- Set `GEMINI_API_KEY` in your local environment to try live AI actions; the app still starts without it and reports unavailable AI actions.
+- Copy `.env.example` to `.env` and set `GEMINI_API_KEY` locally to try live AI actions; the app still starts without it and reports unavailable AI actions.
 - Open a ticket and press **Summarize ticket** to see a one-sentence summary and a suggested next step; an agent decides what to send.
 
 ## 6. Team workflow
@@ -72,8 +72,10 @@
 | Feature | Built by | Branch | Status |
 | --- | --- | --- | --- |
 | AI Draft reply | Layan | `ai/layan-draft-reply` | Merged into `main` |
-| AI Ticket summary | Ranim Al Yassin | `ai/ranim-ticket-summary` | Proposed in pull request; merge after review |
+| AI Ticket summary | Ranim Al Yassin | `ai/ranim-ticket-summary` | Included in PR #19 |
 | AI Sentiment, AI Translate, and Admin & Agent Copilot | Mariana | `ai/mariana-sentiment`, `ai/mariana-translate`, `ai/mariana-assistant` | Merged into `main` |
 
 - These features have different purposes, so no shoot-out was needed.
+- Use Google Gemini; the current code requests `gemini-3.5-flash-lite`. Confirm model access with your provider before the live demo.
+- Treat screenshots labeled mocked provider as UI test evidence, not proof of a live AI response.
 - Keep AI suggestions read-only until a human agent confirms an action or sends a reply.
