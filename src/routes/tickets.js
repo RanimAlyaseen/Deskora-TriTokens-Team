@@ -3,6 +3,7 @@ import { requireUser } from '../auth.js';
 import { validate } from '../validate.js';
 import { generateDraft } from '../ai-draft.js';
 import { analyzeSentiment } from '../ai-sentiment.js';
+import { summarizeTicket } from '../ai-summary.js';
 import { translateReplyToLanguage, translateTicketToEnglish } from '../ai-translate.js';
 import { sendEmail, portalTicketUrl } from '../mailer.js';
 import {
@@ -105,6 +106,14 @@ export function registerTicketRoutes(router) {
     return analyzeSentiment(ticket.subject, latestCustomerMessage(ctx.db, ticket));
   });
 
+  router.post('/api/tickets/:number/ai-summary', requireUser, (ctx) => {
+    const ticket = getTicketByNumber(ctx.db, ctx.user.orgId, ctx.params.number);
+    const messages = ctx.db.prepare(`SELECT author_type AS role, body FROM messages
+      WHERE ticket_id = ? AND internal = 0 AND author_type IN ('customer', 'agent')
+      ORDER BY id DESC LIMIT 12`).all(ticket.id).reverse();
+    return summarizeTicket(ticket.subject, ticket.description, messages);
+  });
+
   router.post('/api/tickets/:number/ai-translate', requireUser, (ctx) => {
     const ticket = getTicketByNumber(ctx.db, ctx.user.orgId, ctx.params.number);
     const { direction = 'to-english' } = validate(ctx.body ?? {}, {
@@ -138,7 +147,7 @@ export function registerTicketRoutes(router) {
         body:
           `Hi ${t.name || 'there'},\n\nWe've marked your request "${t.subject}" as resolved.\n` +
           `If anything is still not right, just reply on the ticket page and we'll pick it back up.\n` +
-          `We'd love to hear how we did — you can rate our help here:\n${portalTicketUrl(org.slug, t.public_token)}\n`,
+          `We'd love to hear how we did - you can rate our help here:\n${portalTicketUrl(org.slug, t.public_token)}\n`,
       });
     }
     return ticketDetail(ctx, t.number);
@@ -215,3 +224,4 @@ export function registerTicketRoutes(router) {
     return queryTickets(ctx.db, ctx.user.orgId, { q: email, userId: ctx.user.id, sort: 'newest' });
   });
 }
+
