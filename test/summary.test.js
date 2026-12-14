@@ -31,4 +31,3 @@ test('AI summary fails safely when the key or provider is unavailable', async (t
   t.mock.method(globalThis, 'fetch', async () => new Response('rate limited', { status: 429 }));
   await assert.rejects(summarizeTicket('A', 'B', []), { status: 503 });
 });
-
