@@ -480,4 +480,3 @@ export function activityText(body) {
   if (reply) return tr('Customer replied - status changed from {0} to open', statusLabel(reply[1]));
   return tr(body);
 }
-
