@@ -72,7 +72,7 @@
 | Feature | Built by | Branch | Status |
 | --- | --- | --- | --- |
 | AI Draft reply | Layan | `ai/layan-draft-reply` | Merged into `main` |
-| AI Ticket summary | Ranim Al Yassin | `ai/ranim-ticket-summary` | PR #19 into `main` |
+| AI Ticket summary | Ranim Al Yassin | `ai/ranim-ticket-summary` | Merged into `main` (PR #19) |
 | AI Sentiment, AI Translate, and Admin & Agent Copilot | Mariana | `ai/mariana-sentiment`, `ai/mariana-translate`, `ai/mariana-assistant` | Merged into `main` |
 
 - These features have different purposes, so no shoot-out was needed.
