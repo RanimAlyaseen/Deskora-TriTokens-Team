@@ -527,4 +527,3 @@ export async function ticketPage({ app, params }) {
   }, 15000);
   onLeave(() => clearInterval(timer));
 }
-
