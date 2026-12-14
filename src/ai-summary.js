@@ -42,4 +42,3 @@ export async function summarizeTicket(subject, description, messages) {
     throw new HttpError(503, unavailable);
   }
 }
-
