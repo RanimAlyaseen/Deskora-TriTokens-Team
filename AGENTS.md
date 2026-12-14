@@ -31,6 +31,7 @@
 - `src/http.js` handles routing, JSON parsing, HTTP errors, security headers, static files, and in-memory rate limits.
 - `src/routes/` groups handlers in `auth.js`, `portal.js`, `tickets.js`, `admin.js`, and `api-v1.js`.
 - `src/auth.js`, `src/tickets.js`, `src/plans.js`, and `src/mailer.js` handle authentication, ticket logic, plan limits, and simulated mail.
+- AI calls stay in server-side `src/ai-*.js`; `src/ai-summary.js` summarizes recent public ticket messages without exposing the key to the browser.
 - Demo tickets live in `samples` in `src/seed.js`. The optional local `src/seed-feature-lab.js` holds additional scenarios in `cases`.
 - `public/index.html` loads the browser app. Find styles in `public/css/app.css`, shared helpers in `public/js/lib.js`, and routes in `public/js/main.js`.
 - Find screen implementations in `public/js/views/`, principally `public.js`, `portal.js`, `tickets.js`, and `settings.js`.
@@ -39,7 +40,9 @@
 
 - Run `npm run seed` to populate the Acme demo workspace.
 - Run `npm start` to serve the app at `http://127.0.0.1:3000` by default, or `npm run dev` for watch mode.
-- Run `npm test` for the API suite in `test/api.test.js`. It uses `node:test`, `node:assert/strict`, in-memory SQLite, and an ephemeral loopback port.
+- Run `npm test` to run every `test/*.test.js` file (`api.test.js`, `copilot.test.js`, `summary.test.js`). It uses `node:test`, in-memory SQLite, and mocked AI calls, so no key is needed.
+- Copy `.env.example` to `.env` and set `GEMINI_API_KEY` locally to try live AI actions; the app still starts without it and reports unavailable AI actions.
+- Log in as the Acme demo user printed by `npm run seed`, open a ticket, and try the AI buttons; an agent always decides what to send.
 
 ## 6. Team workflow
 
@@ -69,5 +72,10 @@
 | Feature | Built by | Branch | Status |
 | --- | --- | --- | --- |
 | AI Draft reply | Layan | `ai/layan-draft-reply` | Merged into `main` |
-| TODO | Ranim Al Yassin | TODO | TODO |
-| TODO | Mariana | TODO | TODO |
+| AI Ticket summary | Ranim Al Yassin | `ai/ranim-ticket-summary` | PR #19 into `main` |
+| AI Sentiment, AI Translate, and Admin & Agent Copilot | Mariana | `ai/mariana-sentiment`, `ai/mariana-translate`, `ai/mariana-assistant` | Merged into `main` |
+
+- These features have different purposes, so no shoot-out was needed.
+- Use Google Gemini; the current code requests `gemini-3.5-flash-lite`. Confirm model access with your provider before the live demo.
+- Treat screenshots labeled mocked provider as UI test evidence, not proof of a live AI response.
+- Keep AI suggestions read-only until a human agent confirms an action or sends a reply.

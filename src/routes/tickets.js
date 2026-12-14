@@ -3,6 +3,7 @@ import { requireUser } from '../auth.js';
 import { validate } from '../validate.js';
 import { generateDraft } from '../ai-draft.js';
 import { analyzeSentiment } from '../ai-sentiment.js';
+import { summarizeTicket } from '../ai-summary.js';
 import { translateReplyToLanguage, translateTicketToEnglish } from '../ai-translate.js';
 import { sendEmail, portalTicketUrl } from '../mailer.js';
 import {
@@ -103,6 +104,14 @@ export function registerTicketRoutes(router) {
   router.post('/api/tickets/:number/ai-sentiment', requireUser, (ctx) => {
     const ticket = getTicketByNumber(ctx.db, ctx.user.orgId, ctx.params.number);
     return analyzeSentiment(ticket.subject, latestCustomerMessage(ctx.db, ticket));
+  });
+
+  router.post('/api/tickets/:number/ai-summary', requireUser, (ctx) => {
+    const ticket = getTicketByNumber(ctx.db, ctx.user.orgId, ctx.params.number);
+    const messages = ctx.db.prepare(`SELECT author_type AS role, body FROM messages
+      WHERE ticket_id = ? AND internal = 0 AND author_type IN ('customer', 'agent')
+      ORDER BY id DESC LIMIT 12`).all(ticket.id).reverse();
+    return summarizeTicket(ticket.subject, ticket.description, messages);
   });
 
   router.post('/api/tickets/:number/ai-translate', requireUser, (ctx) => {

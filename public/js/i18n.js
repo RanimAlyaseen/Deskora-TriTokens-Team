@@ -1,5 +1,10 @@
 // English is the source language. Only UI labels are looked up in this catalog.
 const messages = new Map([
+  ["Summarize ticket", ["تلخيص التذكرة", "Talebi özetle"]],
+  ["Summarizing.", ["جارٍ التلخيص.", "Özetleniyor."]],
+  ["Summary", ["الملخص", "Özet"]],
+  ["Suggested next step", ["الخطوة التالية المقترحة", "Önerilen sonraki adım"]],
+  ["Summary unavailable. Read the ticket and try again.", ["الملخص غير متاح. اقرأ التذكرة وحاول مرة أخرى.", "Özet kullanılamıyor. Talebi okuyup tekrar deneyin."]],
   ["Follow-ups due", ["المتابعات المستحقة", "Zamanı gelen takipler"]],
   ["My follow-up reminder", ["تذكير المتابعة الخاص بي", "Takip hatırlatıcım"]],
   ["Remind me at", ["ذكّرني في", "Hatırlatma zamanı"]],

@@ -232,6 +232,20 @@ export async function ticketPage({ app, params }) {
   let sentimentKey = '';
   let translationState = { status: 'idle', detectedLanguage: '', translatedText: '', error: '' };
 
+  let summaryState = { status: 'idle', summary: '', nextStep: '', error: '' };
+
+  const renderSummary = () => {
+    const slot = $('#summary-slot', content);
+    if (!slot) return;
+    if (summaryState.status === 'idle') slot.innerHTML = '';
+    else if (summaryState.status === 'loading') mount(slot, html`<p class="muted small">${tr('Summarizing.')}</p>`);
+    else if (summaryState.status === 'ready') mount(slot, html`<div class="translate-box">
+      <strong>${tr('Summary')}</strong><p>${summaryState.summary}</p>
+      <strong>${tr('Suggested next step')}</strong><p>${summaryState.nextStep}</p>
+    </div>`);
+    else mount(slot, html`<p class="muted small">${tr('Summary unavailable. Read the ticket and try again.')}</p>`);
+  };
+
   const renderTranslation = () => {
     const slot = $('#translate-slot', content);
     if (!slot) return;
@@ -299,6 +313,8 @@ export async function ticketPage({ app, params }) {
             <div class="ticket-head">${statusBadge(t.status)} ${priorityBadge(t.priority)}
               ${t.category ? html`<span class="tag">${categoryLabel(t.category)}</span>` : ''}<span class="muted small">${tr("via {0}", tr(t.source))}</span></div>
             <h2 class="ticket-subject">${t.subject}</h2>
+            <div class="row-end"><button type="button" id="ai-summary" class="btn btn-ghost btn-sm">${tr('Summarize ticket')}</button></div>
+            <div id="summary-slot"></div>
             <div class="sentiment-box">
               <div id="sentiment-slot" class="sentiment-box"></div>
               <button type="button" id="translate-ticket" class="btn btn-ghost btn-sm">${tr("Translate to English")}</button>
@@ -366,6 +382,22 @@ export async function ticketPage({ app, params }) {
         </aside>
       </div>`);
     if (draft) $('#composer textarea').value = draft;
+    renderSummary();
+    $('#ai-summary', content).addEventListener('click', async (event) => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      summaryState = { status: 'loading', summary: '', nextStep: '', error: '' };
+      renderSummary();
+      try {
+        const { summary, nextStep } = await api('POST', `/api/tickets/${t.number}/ai-summary`, {});
+        summaryState = { status: 'ready', summary, nextStep, error: '' };
+      } catch (err) {
+        summaryState = { status: 'error', summary: '', nextStep: '', error: err.message };
+      } finally {
+        if (button.isConnected) button.disabled = false;
+        renderSummary();
+      }
+    });
     const draftButton = $('#ai-draft', content);
     draftButton?.addEventListener('click', async () => {
       const editor = $('#composer textarea', content);
