@@ -224,4 +224,3 @@ export function registerTicketRoutes(router) {
     return queryTickets(ctx.db, ctx.user.orgId, { q: email, userId: ctx.user.id, sort: 'newest' });
   });
 }
-
