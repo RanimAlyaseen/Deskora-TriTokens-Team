@@ -40,9 +40,9 @@
 
 - Run `npm run seed` to populate the Acme demo workspace.
 - Run `npm start` to serve the app at `http://127.0.0.1:3000` by default, or `npm run dev` for watch mode.
-- Run `npm test` for the API suite in `test/api.test.js`. It uses `node:test`, `node:assert/strict`, in-memory SQLite, and an ephemeral loopback port.
+- Run `npm test` to run every `test/*.test.js` file (`api.test.js`, `copilot.test.js`, `summary.test.js`). It uses `node:test`, in-memory SQLite, and mocked AI calls, so no key is needed.
 - Copy `.env.example` to `.env` and set `GEMINI_API_KEY` locally to try live AI actions; the app still starts without it and reports unavailable AI actions.
-- Open a ticket and press **Summarize ticket** to see a one-sentence summary and a suggested next step; an agent decides what to send.
+- Log in as the Acme demo user printed by `npm run seed`, open a ticket, and try the AI buttons; an agent always decides what to send.
 
 ## 6. Team workflow
 
@@ -72,7 +72,7 @@
 | Feature | Built by | Branch | Status |
 | --- | --- | --- | --- |
 | AI Draft reply | Layan | `ai/layan-draft-reply` | Merged into `main` |
-| AI Ticket summary | Ranim Al Yassin | `ai/ranim-ticket-summary` | Included in PR #19 |
+| AI Ticket summary | Ranim Al Yassin | `ai/ranim-ticket-summary` | PR #19 into `main` |
 | AI Sentiment, AI Translate, and Admin & Agent Copilot | Mariana | `ai/mariana-sentiment`, `ai/mariana-translate`, `ai/mariana-assistant` | Merged into `main` |
 
 - These features have different purposes, so no shoot-out was needed.

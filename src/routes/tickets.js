@@ -147,7 +147,7 @@ export function registerTicketRoutes(router) {
         body:
           `Hi ${t.name || 'there'},\n\nWe've marked your request "${t.subject}" as resolved.\n` +
           `If anything is still not right, just reply on the ticket page and we'll pick it back up.\n` +
-          `We'd love to hear how we did - you can rate our help here:\n${portalTicketUrl(org.slug, t.public_token)}\n`,
+          `We'd love to hear how we did — you can rate our help here:\n${portalTicketUrl(org.slug, t.public_token)}\n`,
       });
     }
     return ticketDetail(ctx, t.number);
