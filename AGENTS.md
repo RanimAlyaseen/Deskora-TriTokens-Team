@@ -77,4 +77,3 @@
 
 - These features have different purposes, so no shoot-out was needed.
 - Keep AI suggestions read-only until a human agent confirms an action or sends a reply.
-
