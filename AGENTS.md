@@ -9,13 +9,13 @@
 - The person who registers a workspace becomes its owner. Only the owner can change its plan. Owners and admins can configure the portal, invite agents and admins, manage API keys, and inspect the email outbox.
 - Agents use the shared inbox to create, prioritize, assign, and resolve tickets. They can reply to customers, add notes visible only to the team, and set personal follow-up reminders.
 - Customers submit the portal form without an account. A honeypot filters spam. A private ticket link lets customers track the conversation, reply until the ticket is closed, reopen a resolved ticket, and rate a resolved or closed ticket from 1 to 5 stars.
-- Tickets can also come from integrations using the workspace’s API keys. Email notifications go to a simulated outbox. Live email delivery, inbound email intake, and WhatsApp are unavailable in v0.
+- Tickets can also come from integrations using the workspace's API keys. Email notifications go to a simulated outbox. Live email delivery, inbound email intake, and WhatsApp are unavailable in v0.
 
 ## 3. What exists now
 
 - Public screens cover landing (`/`), login (`/login`), signup (`/signup`), invite acceptance (`/invite/:token`), and page not found.
 - The help form at `/portal/:slug` confirms submission with a ticket number and private link.
-- Customers track, reply to, reopen, and rate resolved tickets (1–5 stars) at `/portal/:slug/t/:token`.
+- Customers track, reply to, reopen, and rate resolved tickets (1-5 stars) at `/portal/:slug/t/:token`.
 - The overview at `/app` shows metrics and a 14-day chart. Filter `/app/tickets` by status, priority, assignee, or category, or search the queue.
 - Ticket detail at `/app/tickets/:number` includes metadata controls, replies, saved templates, internal notes, and private follow-up reminders.
 - Manage members and invitations within plan seat limits at `/app/team`. Set portal colors, welcome text, and categories at `/app/settings`.
@@ -32,6 +32,7 @@
 - `src/routes/` groups handlers in `auth.js`, `portal.js`, `tickets.js`, `admin.js`, and `api-v1.js`.
 - `src/auth.js`, `src/tickets.js`, `src/plans.js`, and `src/mailer.js` handle authentication, ticket logic, plan limits, and simulated mail.
 - Demo tickets live in `samples` in `src/seed.js`. The optional local `src/seed-feature-lab.js` holds additional scenarios in `cases`.
+- AI calls stay in server-side `src/ai-*.js`; `src/ai-summary.js` summarizes recent public ticket messages without exposing the key to the browser.
 - `public/index.html` loads the browser app. Find styles in `public/css/app.css`, shared helpers in `public/js/lib.js`, and routes in `public/js/main.js`.
 - Find screen implementations in `public/js/views/`, principally `public.js`, `portal.js`, `tickets.js`, and `settings.js`.
 
@@ -40,6 +41,8 @@
 - Run `npm run seed` to populate the Acme demo workspace.
 - Run `npm start` to serve the app at `http://127.0.0.1:3000` by default, or `npm run dev` for watch mode.
 - Run `npm test` for the API suite in `test/api.test.js`. It uses `node:test`, `node:assert/strict`, in-memory SQLite, and an ephemeral loopback port.
+- Set `GEMINI_API_KEY` in your local environment to try live AI actions; the app still starts without it and reports unavailable AI actions.
+- Open a ticket and press **Summarize ticket** to see a one-sentence summary and a suggested next step; an agent decides what to send.
 
 ## 6. Team workflow
 
@@ -69,5 +72,9 @@
 | Feature | Built by | Branch | Status |
 | --- | --- | --- | --- |
 | AI Draft reply | Layan | `ai/layan-draft-reply` | Merged into `main` |
-| TODO | Ranim Al Yassin | TODO | TODO |
-| TODO | Mariana | TODO | TODO |
+| AI Ticket summary | Ranim Al Yassin | `ai/ranim-ticket-summary` | Proposed in pull request; merge after review |
+| AI Sentiment, AI Translate, and Admin & Agent Copilot | Mariana | `ai/mariana-sentiment`, `ai/mariana-translate`, `ai/mariana-assistant` | Merged into `main` |
+
+- These features have different purposes, so no shoot-out was needed.
+- Keep AI suggestions read-only until a human agent confirms an action or sends a reply.
+
